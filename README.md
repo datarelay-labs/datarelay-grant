@@ -155,3 +155,9 @@ Patent references are provided as product-background information. The official i
   <a href="https://patents.google.com/patent/US12056667B1/en">US Patent</a> ·
   <a href="https://patents.google.com/patent/KR102567118B1/ko">KR Patent</a>
 </p>
+
+## License
+
+Data Relay Grant is source available, not open source. Personal, non-commercial use is free under the license. Business, organizational and commercial use (including internal operations and customer-owned deployments) requires a separate written commercial license from Data Relay Labs. Third-party licenses and rights already granted under earlier versions remain unaffected.
+
+See [LICENSE](LICENSE) for complete terms.
