@@ -127,6 +127,16 @@ DataRelay Grant is intentionally **not**:
 
 Its product boundary is the **human approval and execution-control layer**.
 
+## Licensing and enterprise use — proposed
+
+**Coming Soon / pre-release product definition. No product license has yet been published.**
+
+DataRelay Labs is preparing adoption of the DataRelay Source Available License 2.0: **Free for Individuals. Licensed for Organizations.** The proposed policy permits free private, noncommercial individual use; organizational, business and commercial use would require a separate written agreement. Source availability does not imply open-source licensing.
+
+The [2.0 review draft](LICENSE-2.0-DRAFT.md) is not effective and does not grant new rights. The first covered version, effective date and enterprise agreement terms will be announced after authorized adoption. Prior valid grants and independently licensed third-party components retain their applicable terms.
+
+The repository currently contains a product definition rather than a released runtime. Before distributing any implementation, verify the exact candidate's dependency inventory, required notices, rights holder and authority to grant applicable patent rights. Patent references in this README are background, not a representation of current ownership or a grant of patent rights.
+
 ## Engineering
 
 This repository follows the canonical [Data Relay Labs Engineering System](https://github.com/datarelay-labs/engineering-system).
