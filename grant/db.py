@@ -15,6 +15,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from .mail_templates import DEFAULT_EVENT_TEMPLATES, DEFAULT_MAIL_TEMPLATE
+from .schema_contract import SchemaContractError, verify_installation
 
 CURRENT_SCHEMA_VERSION = 15
 
@@ -315,28 +316,50 @@ def _legacy_event_templates(row: sqlite3.Row) -> dict[str, dict[str, str]]:
     return events
 
 
-@contextmanager
-def _existing_installation(path: Path) -> Iterator[tuple[sqlite3.Connection, int, str]]:
-    """Inspect an installed SQLite inode read-only; never initialize or migrate it.
+def _run_script(conn: sqlite3.Connection, script: str) -> None:
+    """Execute a trusted script inside the caller's transaction.
 
-    This is for operator health and pre-upgrade backups, not the ordinary
-    application runtime constructor. SQLite mode=ro must not invent missing state.
+    ``executescript`` commits first, which would leave a half-applied schema
+    behind when a later statement or migration step fails.
     """
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("Installation database is missing or not a regular file")
+    statement = ""
+    for fragment in script.split(";"):
+        statement += fragment + ";"
+        if sqlite3.complete_statement(statement):
+            if statement.strip(" \n;"):
+                conn.execute(statement)
+            statement = ""
+    if statement.strip(" \n;"):
+        raise sqlite3.ProgrammingError("Incomplete schema statement")
+
+
+@contextmanager
+def _read_only(path: Path) -> Iterator[sqlite3.Connection]:
+    """Open an existing SQLite inode; never create, initialize or migrate it.
+
+    The percent-escaped URI keeps a literal ? or # in an operator file name
+    from redirecting SQLite to another database.
+    """
     with closing(sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True)) as conn:
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version not in range(1, CURRENT_SCHEMA_VERSION + 1):
-            raise ValueError("Unsupported installation database schema")
-        if conn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-            raise ValueError("Installation database integrity check failed")
-        try:
-            pause_rows = conn.execute("SELECT value FROM runtime WHERE key='paused'").fetchall()
-        except sqlite3.DatabaseError as exc:
-            raise ValueError("Installation recovery pause marker is unavailable") from exc
-        if len(pause_rows) != 1 or pause_rows[0][0] not in ("0", "1"):
-            raise ValueError("Installation recovery pause marker is invalid")
-        yield conn, version, pause_rows[0][0]
+        yield conn
+
+
+@contextmanager
+def _verified_copy(
+    source: sqlite3.Connection, destination: Path, subject: str,
+) -> Iterator[sqlite3.Connection]:
+    """Copy to private staging, verify the copy, then publish it on clean exit.
+
+    The staged bytes themselves are verified, so nothing that changes in the
+    source during the copy can reach the published file unchecked.
+    """
+    with (
+        _private_sqlite_output(destination) as staged,
+        closing(sqlite3.connect(staged)) as target,
+    ):
+        source.backup(target)
+        verify_installation(target, max_version=CURRENT_SCHEMA_VERSION, subject=subject)
+        yield target
 
 
 class Database:
@@ -345,52 +368,46 @@ class Database:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         _ensure_private_database_path(path)
         with closing(self.connect()) as conn:
-            version = conn.execute("PRAGMA user_version").fetchone()[0]
-            if version not in range(CURRENT_SCHEMA_VERSION + 1):
-                raise RuntimeError("Unsupported database schema; do not downgrade this binary")
-            conn.execute("PRAGMA journal_mode=WAL")
-            if version == 1:
-                self._migrate_v1_to_v2(conn)
-                version = 2
-            if version == 2:
-                self._migrate_v2_to_v3(conn)
-                version = 3
-            if version == 3:
-                self._migrate_v3_to_v4(conn)
-                version = 4
-            if version == 4:
-                self._migrate_v4_to_v5(conn)
-                version = 5
-            if version == 5:
-                self._migrate_v5_to_v6(conn)
-                version = 6
-            if version == 6:
-                self._migrate_v6_to_v7(conn)
-                version = 7
-            if version == 7:
-                self._migrate_v7_to_v8(conn)
-                version = 8
-            if version == 8:
-                self._migrate_v8_to_v9(conn)
-                version = 9
-            if version == 9:
-                self._migrate_v9_to_v10(conn)
-                version = 10
-            if version == 10:
-                self._migrate_v10_to_v11(conn)
-                version = 11
-            if version == 11:
-                self._migrate_v11_to_v12(conn)
-                version = 12
-            if version == 12:
-                self._migrate_v12_to_v13(conn)
-                version = 13
-            if version == 13:
-                self._migrate_v13_to_v14(conn)
-                version = 14
-            if version == 14:
-                self._migrate_v14_to_v15(conn)
-            conn.executescript(SCHEMA)
+            self._prepare(conn)
+
+    @classmethod
+    def _prepare(cls, conn: sqlite3.Connection) -> None:
+        """Create, or verify and upgrade, as one all-or-nothing transaction.
+
+        Verification comes before the first write (including the WAL header
+        change), so a refused database keeps its exact original bytes.
+        """
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version not in range(CURRENT_SCHEMA_VERSION + 1):
+            raise RuntimeError("Unsupported database schema; do not downgrade this binary")
+        cls._require_startable(conn, version)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            # Another process may have created or upgraded it before this lock.
+            current = conn.execute("PRAGMA user_version").fetchone()[0]
+            if current != version:
+                version = current
+                cls._require_startable(conn, version)
+            if version:
+                for step in range(version, CURRENT_SCHEMA_VERSION):
+                    getattr(cls, f"_migrate_v{step}_to_v{step + 1}")(conn)
+            _run_script(conn, SCHEMA)
+            if version != CURRENT_SCHEMA_VERSION:
+                verify_installation(conn, max_version=CURRENT_SCHEMA_VERSION)
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+
+    @staticmethod
+    def _require_startable(conn: sqlite3.Connection, version: int) -> None:
+        if version:
+            verify_installation(conn, max_version=CURRENT_SCHEMA_VERSION)
+        elif conn.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+            raise SchemaContractError(
+                "Installation database has existing content without a schema version"
+            )
 
     @staticmethod
     def _migrate_v1_to_v2(conn: sqlite3.Connection) -> None:
@@ -537,7 +554,7 @@ class Database:
 
     @staticmethod
     def _migrate_v3_to_v4(conn: sqlite3.Connection) -> None:
-        conn.executescript("""
+        _run_script(conn, """
         CREATE TABLE IF NOT EXISTS approver_groups (
          id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, enabled INTEGER NOT NULL DEFAULT 1,
          created_at REAL NOT NULL, updated_at REAL NOT NULL
@@ -569,7 +586,7 @@ class Database:
 
     @staticmethod
     def _migrate_v4_to_v5(conn: sqlite3.Connection) -> None:
-        conn.executescript("""
+        _run_script(conn, """
         CREATE TABLE IF NOT EXISTS delegations (
          id TEXT PRIMARY KEY, delegator_id TEXT NOT NULL REFERENCES users(id),
          substitute_id TEXT NOT NULL REFERENCES users(id), starts_at REAL NOT NULL, ends_at REAL NOT NULL,
@@ -586,7 +603,7 @@ class Database:
 
     @staticmethod
     def _migrate_v6_to_v7(conn: sqlite3.Connection) -> None:
-        conn.executescript("""
+        _run_script(conn, """
         CREATE TABLE escalations_v7 (
          request_id TEXT PRIMARY KEY REFERENCES requests(id),
          target_user_id TEXT REFERENCES users(id),
@@ -637,7 +654,7 @@ class Database:
             for name, definition in fields:
                 if name not in existing:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
-        conn.executescript('''
+        _run_script(conn, '''
         CREATE TABLE IF NOT EXISTS approval_assignments (
          id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id),
          step_id TEXT NOT NULL, approver_id TEXT NOT NULL REFERENCES users(id),
@@ -682,7 +699,7 @@ class Database:
         ):
             if name not in current:
                 conn.execute(f"ALTER TABLE outbox ADD COLUMN {name} {definition}")
-        conn.executescript('''
+        _run_script(conn, '''
         CREATE TABLE IF NOT EXISTS decision_issuances (
          id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id),
          approval_assignment_id TEXT NOT NULL REFERENCES approval_assignments(id),
@@ -744,7 +761,7 @@ class Database:
             for name, definition in fields:
                 if name not in existing:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
-        conn.executescript("""
+        _run_script(conn, """
         CREATE TABLE IF NOT EXISTS decision_otp_challenges (
          id TEXT PRIMARY KEY,
          context_digest TEXT NOT NULL REFERENCES decision_confirmations(context_digest),
@@ -784,67 +801,48 @@ class Database:
     @staticmethod
     def _migrate_v12_to_v13(conn: sqlite3.Connection) -> None:
         # Additive and atomic: never rewrite existing request/outbox bytes.
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            columns = {row[1] for row in conn.execute("PRAGMA table_info(email_templates)")}
-            for name, declaration in (("design_json", "TEXT"),
-                                      ("draft_revision", "INTEGER NOT NULL DEFAULT 1"),
-                                      ("published_revision", "INTEGER")):
-                if name not in columns:
-                    conn.execute(f"ALTER TABLE email_templates ADD COLUMN {name} {declaration}")
-            conn.execute("""CREATE TABLE IF NOT EXISTS email_template_revisions (
-                template_id TEXT NOT NULL REFERENCES email_templates(id), revision INTEGER NOT NULL,
-                snapshot TEXT NOT NULL, snapshot_hash TEXT NOT NULL, created_by TEXT NOT NULL,
-                created_at REAL NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(template_id,revision))""")
-            conn.execute("""CREATE TABLE IF NOT EXISTS notification_assets (
-                id TEXT PRIMARY KEY, media_type TEXT NOT NULL, width INTEGER NOT NULL,
-                height INTEGER NOT NULL, data BLOB NOT NULL, created_by TEXT NOT NULL,
-                created_at REAL NOT NULL)""")
-            conn.execute("PRAGMA user_version=13")
-            conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
-
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(email_templates)")}
+        for name, declaration in (("design_json", "TEXT"),
+                                  ("draft_revision", "INTEGER NOT NULL DEFAULT 1"),
+                                  ("published_revision", "INTEGER")):
+            if name not in columns:
+                conn.execute(f"ALTER TABLE email_templates ADD COLUMN {name} {declaration}")
+        conn.execute("""CREATE TABLE IF NOT EXISTS email_template_revisions (
+            template_id TEXT NOT NULL REFERENCES email_templates(id), revision INTEGER NOT NULL,
+            snapshot TEXT NOT NULL, snapshot_hash TEXT NOT NULL, created_by TEXT NOT NULL,
+            created_at REAL NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(template_id,revision))""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS notification_assets (
+            id TEXT PRIMARY KEY, media_type TEXT NOT NULL, width INTEGER NOT NULL,
+            height INTEGER NOT NULL, data BLOB NOT NULL, created_by TEXT NOT NULL,
+            created_at REAL NOT NULL)""")
+        conn.execute("PRAGMA user_version=13")
 
     @staticmethod
     def _migrate_v13_to_v14(conn: sqlite3.Connection) -> None:
         # Add durable reviewed test-send attempt claims. Existing templates,
         # publications, requests and outbox payloads remain byte-for-byte unchanged.
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            conn.execute("""CREATE TABLE IF NOT EXISTS notification_test_attempts (
-                actor_id TEXT NOT NULL REFERENCES users(id), attempt_id TEXT NOT NULL,
-                template_id TEXT NOT NULL REFERENCES email_templates(id), preview_hash TEXT NOT NULL,
-                event_id TEXT NOT NULL, state TEXT NOT NULL
-                 CHECK(state IN ('ATTEMPTED','ACCEPTED','UNKNOWN')),
-                created_at REAL NOT NULL, updated_at REAL NOT NULL,
-                PRIMARY KEY(actor_id,attempt_id))""")
-            conn.execute("""CREATE INDEX IF NOT EXISTS notification_test_attempts_recent
-                ON notification_test_attempts(actor_id,created_at)""")
-            conn.execute("PRAGMA user_version=14")
-            conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
+        conn.execute("""CREATE TABLE IF NOT EXISTS notification_test_attempts (
+            actor_id TEXT NOT NULL REFERENCES users(id), attempt_id TEXT NOT NULL,
+            template_id TEXT NOT NULL REFERENCES email_templates(id), preview_hash TEXT NOT NULL,
+            event_id TEXT NOT NULL, state TEXT NOT NULL
+             CHECK(state IN ('ATTEMPTED','ACCEPTED','UNKNOWN')),
+            created_at REAL NOT NULL, updated_at REAL NOT NULL,
+            PRIMARY KEY(actor_id,attempt_id))""")
+        conn.execute("""CREATE INDEX IF NOT EXISTS notification_test_attempts_recent
+            ON notification_test_attempts(actor_id,created_at)""")
+        conn.execute("PRAGMA user_version=14")
 
     @staticmethod
     def _migrate_v14_to_v15(conn: sqlite3.Connection) -> None:
         # Display timezone is presentation metadata only. Existing UTC epoch
         # values, approval records, requests and delivery evidence are untouched.
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
-            if "display_timezone" not in columns:
-                conn.execute("ALTER TABLE users ADD COLUMN display_timezone TEXT")
-            conn.execute(
-                "INSERT OR IGNORE INTO runtime(key,value) VALUES('display_timezone_default','UTC')"
-            )
-            conn.execute("PRAGMA user_version=15")
-            conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
+        if "display_timezone" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN display_timezone TEXT")
+        conn.execute(
+            "INSERT OR IGNORE INTO runtime(key,value) VALUES('display_timezone_default','UTC')"
+        )
+        conn.execute("PRAGMA user_version=15")
 
     def connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self.path), timeout=10, isolation_level=None)
@@ -867,9 +865,15 @@ class Database:
             conn.close()
 
     @staticmethod
+    def _require_existing(path: Path) -> None:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Installation database is missing or not a regular file")
+
+    @staticmethod
     def inspect_existing(path: Path) -> tuple[int, str]:
-        with _existing_installation(path) as (_source, version, paused):
-            return version, paused
+        Database._require_existing(path)
+        with _read_only(path) as conn:
+            return verify_installation(conn, max_version=CURRENT_SCHEMA_VERSION)
 
     @staticmethod
     def backup_existing(source_path: Path, destination: Path) -> None:
@@ -877,54 +881,33 @@ class Database:
         if (destination.exists() or destination.is_symlink()
                 or destination.resolve() == source_path.resolve()):
             raise ValueError("Backup destination must be a new file")
+        Database._require_existing(source_path)
         with (
-            _existing_installation(source_path) as (source, _version, _paused),
-            _private_sqlite_output(destination) as staged,
-            closing(sqlite3.connect(staged)) as target,
+            _read_only(source_path) as source,
+            _verified_copy(source, destination, "Installation"),
         ):
-            source.backup(target)
+            pass
 
     def backup(self, destination: Path) -> None:
         if destination.exists() or destination.is_symlink() or destination.resolve() == self.path.resolve():
             raise ValueError("Backup destination must be a new file")
         with (
-            _private_sqlite_output(destination) as staged,
             closing(self.connect()) as source,
-            closing(sqlite3.connect(staged)) as target,
+            _verified_copy(source, destination, "Installation"),
         ):
-            source.backup(target)
+            pass
 
     @staticmethod
     def restore(source: Path, destination: Path) -> None:
         if destination.exists() or destination.is_symlink() or not source.is_file():
             raise ValueError("Restore requires an existing backup and a NEW destination")
-        # Convert the selected path into a percent-escaped URI: literal ? or #
-        # in an operator backup name must not redirect SQLite to another DB.
-        with closing(sqlite3.connect(f"{source.absolute().as_uri()}?mode=ro", uri=True)) as old:
-            if old.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                raise ValueError("Backup integrity check failed")
-            if old.execute("PRAGMA user_version").fetchone()[0] not in range(
-                1, CURRENT_SCHEMA_VERSION + 1
-            ):
-                raise ValueError("Backup schema mismatch")
-            with (
-                _private_sqlite_output(destination) as staged,
-                closing(sqlite3.connect(staged)) as new,
-            ):
-                old.backup(new)
-                pause_update = new.execute(
-                    "UPDATE runtime SET value='1' WHERE key='paused'"
-                )
-                if pause_update.rowcount != 1:
-                    # Without the marker, future schema initialization would
-                    # insert paused='0', silently reviving a damaged backup.
-                    # Refuse publication of any such restored installation.
-                    raise ValueError("Backup missing recovery pause marker")
-                new.execute("DELETE FROM sessions")
-                new.execute(
-                    "UPDATE outbox SET state='PENDING',lease_token=NULL,lease_until=NULL WHERE state='SENDING'"
-                )
-                new.commit()
+        with _read_only(source) as old, _verified_copy(old, destination, "Backup") as new:
+            new.execute("UPDATE runtime SET value='1' WHERE key='paused'")
+            new.execute("DELETE FROM sessions")
+            new.execute(
+                "UPDATE outbox SET state='PENDING',lease_token=NULL,lease_until=NULL WHERE state='SENDING'"
+            )
+            new.commit()
 
 
 def audit(

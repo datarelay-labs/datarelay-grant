@@ -1,3 +1,21 @@
+## 2026-12-23 — WP1 one schema contract for diagnosis, backup, restore and upgrade
+
+Before this change a file with only a `runtime` table and `user_version=15` was
+reported healthy, backed up, restored and, on start, silently refilled with empty
+authorization tables (#82). All four paths now verify the same versioned contract
+and refuse such a file without changing it. Upgrades from any version are one
+transaction; previously v1-v12 steps committed separately.
+
+The contract was derived from 24 historical `grant/db.py` revisions: 280 databases
+created fresh or upgraded between revisions (v1-v15) are all still accepted, backed
+up and upgraded. API suite: 912 passed, 1 skipped (opt-in private RC41 bundle).
+
+Draft PR #55 (G12) was compared with this branch by code. Its consumer guard,
+approver-group and escalation concurrency fixes and their tests are already
+present here, in equal or stricter form; its grouped Administration page is
+superseded by the shared Control Administration page. Nothing was ported.
+This is source evidence only, not installed or user acceptance.
+
 ## 2026-10-20 — PF05-INPUT-001 exact action parameters before review
 
 Request creation now checks original JSON tokens before showing Review/Confirm.

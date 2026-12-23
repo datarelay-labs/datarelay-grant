@@ -26,7 +26,7 @@ def refuse_storage(operation: str, error: Exception) -> None:
     """
     reason = (
         str(error)
-        if isinstance(error, ValueError)
+        if isinstance(error, (ValueError, RuntimeError))
         else "Invalid or inaccessible protected SQLite storage"
     )
     raise SystemExit(f"{operation}_REFUSED: {reason}") from None
@@ -188,7 +188,10 @@ def main():
     # rewrite a restored SQLite file (including journal/header metadata).
     if args.command == "recovery-resume" and not args.acknowledge_external_reconciliation:
         raise SystemExit("RECOVERY_RESUME_REFUSED: EXTERNAL_RECONCILIATION_ACK_REQUIRED")
-    db = Database(settings.database)
+    try:
+        db = Database(settings.database)
+    except (ValueError, RuntimeError, OSError, sqlite3.DatabaseError) as exc:
+        refuse_storage(args.command.replace("-", "_").upper(), exc)
     if args.command == "user-add":
         password = getpass.getpass("New password (8+ chars; uppercase, number, special): ")
         if password != getpass.getpass("Confirm password: "):

@@ -283,6 +283,29 @@ state directory and do not acknowledge recovery or execute external effects.
 
 Back up the installation key separately using an approved secret store. The database
 contains personal data, authorization state and token digests and must be protected.
+### What Grant verifies before it uses or publishes a database
+
+`check`, `backup`, `restore`, service start and upgrade all apply one contract
+(`grant/schema_contract.py`). A database is refused unless it has:
+
+- a supported schema version, and every table, column, index, uniqueness rule,
+  reference and `CHECK` constraint that version requires;
+- a clean SQLite `integrity_check` and `foreign_key_check`;
+- a valid recovery pause marker, and valid values in protected settings such as
+  the approval verification mode;
+- no trigger or view, because Grant never creates one.
+
+A refusal prints `<COMMAND>_REFUSED:` with the reason, for example
+`Installation database is incomplete: required table missing (requests)`. It
+never prints stored values or private paths. The refused file keeps its exact
+bytes and nothing is published. Do not edit `user_version` or create the missing
+tables by hand: restore the most recent backup that passes, then reconcile.
+
+Backups are verified as copied, not only at the source. Upgrades run in a single
+transaction, so a failed or interrupted upgrade leaves the previous schema and
+data in place. Verification reads the whole database; a 384 MB test database
+with one million audit rows took about four seconds.
+
 Grant writes backup and restored SQLite data to a private 0600 temporary file
 in the selected output directory first. Only after a complete SQLite copy and
 fsync does it atomically publish a new output name without overwriting any

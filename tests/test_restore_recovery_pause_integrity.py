@@ -20,7 +20,13 @@ def test_backup_missing_pause_marker_must_fail_closed_before_publication(tmp_pat
 
     backup = tmp_path / "incomplete-backup.sqlite"
     result = tmp_path / "must-never-be-installed.sqlite"
-    original.backup(backup)
+    # Grant itself refuses to publish such a backup, so the operator's damaged
+    # copy is produced by raw SQLite outside every Grant path.
+    with pytest.raises(ValueError, match="missing recovery pause marker"):
+        original.backup(backup)
+    assert not backup.exists()
+    with sqlite3.connect(original.path) as source, sqlite3.connect(backup) as copy:
+        source.backup(copy)
     with sqlite3.connect(backup) as conn:
         assert conn.execute("PRAGMA quick_check").fetchone()[0] == "ok"
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 15
