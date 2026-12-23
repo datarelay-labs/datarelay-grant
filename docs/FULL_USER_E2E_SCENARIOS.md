@@ -203,9 +203,9 @@ This is an **auditor expectation list**, not hidden command syntax to preload in
 
 All other Deny/Cancel/Expired/delegate/replacement/race scenarios use separate named test resources; do not mutate a previously frozen request to force another terminal state.
 
-## 6. Local installation CLI / operator E2E — all seven real commands
+## 6. Local installation CLI / operator E2E — all nine real commands
 
-Unlike the **non-destructive CLI reconciliation document**, this section uses the actual public `grant` CLI to perform safe state changes **only on an explicitly approved, newly isolated disposable installation**. Discover current public help first. Use the repository's locked toolchain, not invented commands or a test wrapper claiming to be a user. The actual public subcommands are `init`, `user-add`, `serve`, `check`, `backup`, `restore`, `recovery-resume` (seven); `--config` is global.
+Unlike the **non-destructive CLI reconciliation document**, this section uses the actual public `grant` CLI to perform safe state changes **only on an explicitly approved, newly isolated disposable installation**. Discover current public help first. Use the repository's locked toolchain, not invented commands or a test wrapper claiming to be a user. The actual public subcommands are `init`, `user-add`, `serve`, `check`, `backup`, `restore`, `recovery-resume`, `account-recover`, `management-access-clear` (nine); `--config` is global.
 
 **Disposable example syntax** (replace operator-approved NEW private paths, use interactive confidential prompts; never paste keys/passwords into chat):
 
@@ -226,7 +226,7 @@ This is a contract/example, **not a command list that was executed by the assist
 
 | ID | Actual operator goal / command family | Expected persisted assertion and negative check |
 | --- | --- | --- |
-| L-001 | Discover `grant --help`, seven command families, global `--config` and each `--help` | Correct documented grammar, no hidden server mutation during help |
+| L-001 | Discover `grant --help`, nine command families, global `--config` and each `--help` | Correct documented grammar, no hidden server mutation during help |
 | L-002 | `init` NEW isolated configuration, with `--dev` and approved origin | Private config mode 0600, fresh key, NO default user/DB, refusal on same config existing |
 | L-003 | `check` before first DB and on invalid schema | Nonzero `CHECK_REFUSED` / `SCHEMA_UPGRADE_REQUIRED`, no new DB, no automatic migration |
 | L-004 | `user-add` admin and member with private repeated getpass | Only requested users stored, role recognized, no password echo/dump, duplicate/short/mismatch refusal |

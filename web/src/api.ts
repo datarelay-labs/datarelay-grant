@@ -30,6 +30,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
  ACCOUNT_NOT_FOUND: 'This account no longer exists. Refresh the list.',
  ACCOUNT_STALE: 'Another administrator changed this account. Refresh the list and review it again.',
  APPROVER_CREDENTIAL_RESET: 'An administrator reset this account after the request was submitted, so it cannot decide this request. Ask an administrator to reassign it, or ask the requester to submit it again.',
+ DATABASE_BUSY: 'Grant is busy. Nothing was changed. Try again in a moment.',
  DECISION_REISSUE_AMBIGUOUS_SEAT: 'This person stands in for more than one approver, so a single new mail cannot be sent. Choose one of the assigned approvers.',
  DECISION_REISSUE_NOT_AVAILABLE: 'No decision mail can be sent to this person for this request. Choose someone who can still decide it, and check that the request is waiting and that no question or change is open.',
  INVALID_PASSWORD: 'The password does not meet the requirements. Nothing was changed.',
@@ -42,6 +43,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
 };
 export function errorText(error: unknown): string {
  if (error instanceof ApiError) {
+  if (error.code === 'INVALID_MFA_CODE') return 'This code was not accepted. Wait for the next code in your authenticator and enter it right away.';
   if (error.status === 401) return 'Sign in again or complete MFA. No action was retried.';
   if (error.status === 409 && error.code === 'APPROVER_GROUP_STALE') return 'Another administrator changed this group. Review and reload the saved group before retrying.';
   if (error.status === 409 && error.code === 'POLICY_STALE') return 'This policy has a newer saved version. Return to Policies, reopen the latest saved version, then review your edits before saving again. No changes from this attempt were saved.';

@@ -122,7 +122,7 @@ def test_immutable_audit_survives_disposable_backup_restore(env, tmp_path):
     env.db.backup(destination)
     restored = Database(destination)
     with restored.transaction(write=False) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 15
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 16
         audit_rows = conn.execute(
             "SELECT id FROM audit WHERE request_id=? ORDER BY at DESC,id DESC",
             (row["id"],),
@@ -335,3 +335,33 @@ def test_request_audit_chain_comments_are_bounded_with_truthful_total(env):
     assert other.json()["comments"] == []
     assert other.json()["comments_total"] == 0
     assert other.json()["comments_truncated"] is False
+
+
+def test_audit_names_people_and_can_be_searched_by_username(env):
+    item = env.human("requester").post("/api/v1/requests", json=env.intake()).json()
+    env.human("approver").post(f"/api/v1/requests/{item['id']}/decision", json={
+        "decision": "APPROVED", "expected_revision": item["revision"]})
+    admin = env.human("admin")
+    by_name = admin.get("/api/v1/admin/audit/search?actor=approver").json()["items"]
+    by_id = admin.get("/api/v1/admin/audit/search?actor=" + env.users["approver"]["id"]).json()["items"]
+    assert by_name and by_name == by_id
+    assert {row["actor_name"] for row in by_name} == {"approver"}
+    assert admin.get("/api/v1/admin/audit/search?search=approve").json()["total"] >= len(by_name)
+    assert "approver" in admin.get("/api/v1/admin/audit/export?format=csv&actor=approver").text
+    chain = admin.get("/api/v1/admin/audit/chain/" + item["id"]).json()
+    assert {"requester", "approver"} <= {event["actor_name"] for event in chain["events"]}
+
+
+def test_the_approver_sees_who_asked_in_the_console_and_from_mail(env):
+    from test_g10a_email_decisions import create, messages, verify
+
+    item = create(env)
+    shown = env.human("approver").get("/api/v1/requests/" + item["id"]).json()
+    assert shown["requested_by"] == "requester"
+    mail = messages(env, item["id"])[0]
+    summary = verify(env, mail["links"]["APPROVED"], mail["pin"]).json()["request"]
+    assert summary["requested_by"] == "requester"
+    assert summary["parameters"] == item["action"]["parameters"]
+    assert summary["reason"] == item["reason"]
+    automatic = env.api.post("/api/v1/requests", json=env.intake(external_id="automatic")).json()
+    assert env.core.get(env.admin, automatic["id"])["requested_by"] == "Test DataRelay (connected system)"

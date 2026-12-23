@@ -344,7 +344,9 @@ def run(site: Installation, people: int, per_person: int, soak: int, history: in
             have = conn.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
             columns = [row[1] for row in conn.execute("PRAGMA table_info(requests)")]
             copied = ",".join(
-                "'h'||n" if name in ("id", "external_id") else name for name in columns)
+                "'h'||n" if name in ("id", "external_id")
+                else "CASE WHEN n%50 THEN 'DENIED' ELSE state END" if name == "state"
+                else name for name in columns)
             conn.execute(
                 f"""WITH RECURSIVE s(n) AS (SELECT ? UNION ALL SELECT n+1 FROM s WHERE n<?)
                     INSERT INTO requests SELECT {copied} FROM s,
@@ -354,6 +356,16 @@ def run(site: Installation, people: int, per_person: int, soak: int, history: in
                 """INSERT INTO approval_assignments(id,request_id,step_id,approver_id,position,created_at)
                    SELECT 'a'||r.id,r.id,'s',r.approver_id,0,r.created_at FROM requests r
                    WHERE NOT EXISTS(SELECT 1 FROM approval_assignments a WHERE a.request_id=r.id)""")
+            # Finished requests keep their deliveries; lists must not read all of them.
+            columns = [row[1] for row in conn.execute("PRAGMA table_info(outbox)")]
+            for copy in "abc":
+                copied = ",".join({
+                    "id": f"'{copy}'||r.id", "request_id": "r.id", "state": "'DELIVERED'",
+                    "issuance_id": "NULL"}.get(name, "o." + name) for name in columns)
+                conn.execute(
+                    f"""INSERT OR IGNORE INTO outbox SELECT {copied} FROM requests r,
+                        (SELECT * FROM outbox WHERE request_id=? LIMIT 1) o
+                        WHERE r.id LIKE 'h%'""", (ids[-2],))
         for path, name in (("/requests?view=needs", "approver inbox"),
                            ("/requests", "request list"), ("/admin/operations", "operations")):
             who = admin if name == "operations" else approvers[0]

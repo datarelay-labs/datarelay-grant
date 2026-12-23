@@ -4,6 +4,24 @@ Observed 2026-10-08 by read-only inspection. This document is an acceptance
 readiness ledger, not an external integration PASS. Authority: Grant 1.0
 Product Standard, Roadmap G11, Integration Contract, Full User E2E.
 
+## 2026-12-23 isolated run with unmodified Control pull request code
+
+The operation reservation and approval guard of Control Draft PR #420
+(`1879e8e`) ran against a real Grant process (`7cc0fcd`) with a temporary native
+PostgreSQL 16 cluster and a loopback receiver on `dev-drcontrol`. No service, database
+or checkout in use was touched.
+
+- Refused without an effect: pending, held and denied requests, a different action, a
+  credential without the needed scope, and a second consume.
+- An approved request delivered once: the receiver counted one delivery and the
+  stream checkpoint did not change.
+
+This is **not** X-001 to X-005. Control's own replay endpoint is not guarded in that pull
+request, it conflicts with `main-v2`, and no installed Control took part. Needed from the
+Control team: move the guard to `main-v2`, enforce it at the endpoint operators use, and
+name an installed test target. Stellar Cyber (X-006 to X-009) needs a test tenant and an
+approved receiver; nothing was run.
+
 ## 2026-10-10 typed Control replay source/readback evidence (Work Packet #98 rev3)
 
 The non-executing `validate_control_replay_readback` helper now requires

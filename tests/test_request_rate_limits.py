@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from grant import management_access
 from grant.app import create_app
+from grant.models import ApproverGroup, Profile
 
 HEALTH = "/api/v1/auth/session"
 
@@ -62,14 +63,50 @@ def test_verified_addresses_have_separate_limits(quota, monkeypatch):
 
 
 def test_waiting_for_the_database_does_not_stop_unrelated_requests(env):
-    """A held write lock delays callers that need it, never static pages."""
+    """A held write lock delays callers that change something, never pages or reading."""
+    reader = env.human("approver")
     with TestClient(env.app) as client:
         with env.db.transaction():
-            waiting = threading.Thread(target=client.get, args=(HEALTH,))
+            waiting = threading.Thread(target=client.post, args=("/api/v1/auth/login",), kwargs={
+                "json": {"username": "requester", "password": "GrantTest1!"}})
             waiting.start()
             time.sleep(0.2)
             began = time.perf_counter()
             client.get("/")
+            assert reader.get("/api/v1/requests").status_code == 200
             elapsed = time.perf_counter() - began
         waiting.join(timeout=15)
     assert elapsed < 2
+
+
+def test_a_database_that_stays_busy_is_reported_as_temporary(env, monkeypatch):
+    monkeypatch.setattr("grant.db.BUSY_SECONDS", 0.1)
+    requester = env.human("requester")
+    with env.db.transaction():
+        answer = requester.post("/api/v1/requests", json=env.intake())
+    assert answer.status_code == 503 and answer.json()["error"]["code"] == "DATABASE_BUSY"
+    assert requester.post("/api/v1/requests", json=env.intake()).status_code == 202
+
+
+def test_busy_approvers_do_not_block_another_persons_mail_decision(env):
+    """Everyone reaches Grant from the proxy's address; that must not be one shared limit."""
+    from test_g10a_email_decisions import create, messages, verify
+
+    people = [env.users["approver"]["id"], env.users["stranger"]["id"], env.app.state.auth.create_user(
+        "late", "late@example.invalid", "GrantTest1!")["id"]]
+    group = env.core.create_approver_group(
+        env.admin, ApproverGroup(name="Three approvers", member_ids=people))
+    profile = env.core.create_profile(env.admin, Profile(
+        name="Everyone decides", integration_id=env.integration["id"], approver_id=people[0],
+        approval_mode="ALL", approver_group_id=group["id"], action_kind="service.everyone"))
+    env.core.transition_profile(env.admin, profile["id"], "TESTING")
+    env.core.transition_profile(env.admin, profile["id"], "ACTIVE")
+    item = create(env, profile_id=profile["id"], kind="service.everyone")
+    mail = {entry["recipient_id"]: entry for entry in messages(env, item["id"])}
+
+    def check(person):
+        return verify(env, mail[person]["links"]["APPROVED"], mail[person]["pin"]).status_code
+
+    for person in people[:2]:
+        assert [check(person) for _ in range(16)] == [200] * 15 + [429]
+    assert check(people[2]) == 200

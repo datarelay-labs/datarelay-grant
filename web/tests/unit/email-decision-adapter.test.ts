@@ -40,6 +40,9 @@ function pinVerified(
       action_kind: 'service.restart',
       target: 'dev-service',
       deadline: 2000000000,
+      parameters: { force: true, mode: 'rolling' },
+      reason: 'Planned maintenance',
+      requested_by: 'requester',
       denial_reason_required: denialRequired,
     },
     assurance: 'EMAIL_LINK_PIN',
@@ -153,6 +156,10 @@ describe('G10A-5 original backend API adapter (unmounted)', () => {
       context, choice: 'APPROVE', mode: 'EMAIL_PIN', assurance: 'PIN_VERIFIED',
       summary: { subject: 'Deploy protected service', action: 'service.restart → dev-service' },
       denialReasonRequired: false,
+      details: {
+        requestedBy: 'requester', reason: 'Planned maintenance',
+        parameters: [['force', 'true'], ['mode', 'rolling']],
+      },
     });
     expect(stageForProof(proof, loaded.choice)).toBe('ready');
     expect(calls[1]?.url).toBe('/api/v1/decision-intents/' + token + '/verify');

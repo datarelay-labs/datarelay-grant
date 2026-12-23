@@ -66,6 +66,7 @@ There are no default credentials. Keep private installation state outside Git.
 | [API reference](docs/API_REFERENCE.md) | Requests, execution commitment, results and events for connected systems |
 | [Operations](docs/OPERATIONS.md) | Operator detail: diagnostics, recovery and database verification |
 | [User scenarios](docs/USER_SCENARIOS.md) | Actual browser and external acceptance criteria |
+| [Traceability](docs/TRACEABILITY.md) | Each roadmap workstream: implementation, how it was checked, what is open |
 | [Status](docs/STATUS.md) | Verified scope and still-missing external evidence |
 
 ## Patent foundation and engineering

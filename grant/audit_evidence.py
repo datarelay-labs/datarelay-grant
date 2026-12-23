@@ -90,11 +90,13 @@ def _conditions(
     for column, value in (
         ("a.request_id", request_id),
         ("a.action", action),
-        ("a.actor", actor),
     ):
         if value is not None:
             parts.append(f"{column}=?")
             args.append(value)
+    if actor is not None:  # Administrators know the username, records hold the account ID.
+        parts.append("(a.actor=? OR u.username=?)")
+        args.extend([actor, actor])
     if since is not None:
         parts.append("a.at>=?")
         args.append(since)
@@ -106,10 +108,16 @@ def _conditions(
         parts.append(
             """(LOWER(a.action) LIKE ? ESCAPE '!'
                 OR LOWER(a.actor) LIKE ? ESCAPE '!'
+                OR LOWER(COALESCE(u.username,'')) LIKE ? ESCAPE '!'
                 OR LOWER(COALESCE(a.request_id,'')) LIKE ? ESCAPE '!')"""
         )
-        args.extend([f"%{term}%"] * 3)
+        args.extend([f"%{term}%"] * 4)
     return (" WHERE " + " AND ".join(parts) if parts else ""), args
+
+
+# Records without a matching account come from the worker, an integration or the CLI.
+AUDIT = " FROM audit a LEFT JOIN users u ON u.id=a.actor"
+AUDIT_ROWS = "SELECT a.*,u.username AS actor_name" + AUDIT
 
 
 def _project(row: sqlite3.Row) -> dict:
@@ -118,6 +126,7 @@ def _project(row: sqlite3.Row) -> dict:
         "at": row["at"],
         "action": row["action"],
         "actor": row["actor"],
+        "actor_name": row["actor_name"],
         "request_id": row["request_id"],
         "details": sanitized_detail(row["detail"]),
     }
@@ -137,9 +146,9 @@ def audit_search(
     clause, args = _conditions(**filters)
     with db.transaction(write=False) as conn:
         require_current_authority(conn, principal)
-        total = conn.execute("SELECT COUNT(*) FROM audit a" + clause, args).fetchone()[0]
+        total = conn.execute("SELECT COUNT(*)" + AUDIT + clause, args).fetchone()[0]
         rows = conn.execute(
-            "SELECT a.* FROM audit a" + clause +
+            AUDIT_ROWS + clause +
             " ORDER BY a.at DESC,a.id DESC LIMIT ? OFFSET ?",
             (*args, limit, offset),
         ).fetchall()
@@ -168,7 +177,7 @@ def audit_export(
     with db.transaction(write=False) as conn:
         require_current_authority(conn, principal)
         rows = conn.execute(
-            "SELECT a.* FROM audit a" + clause +
+            AUDIT_ROWS + clause +
             " ORDER BY a.at DESC,a.id DESC LIMIT ? OFFSET ?",
             (*args, limit, offset),
         ).fetchall()
@@ -181,12 +190,13 @@ def audit_export(
         )
     stream = io.StringIO()
     writer = csv.writer(stream, lineterminator="\r\n")
-    writer.writerow(("id", "at", "action", "actor", "request_id", "details"))
+    writer.writerow(("id", "at", "action", "actor", "request_id", "details", "actor_name"))
     for event in events:
         values = (
             event["id"], str(event["at"]), event["action"], event["actor"],
             event["request_id"] or "",
             json.dumps(event["details"], sort_keys=True, ensure_ascii=False),
+            event["actor_name"] or "",
         )
         # Spreadsheet programs may evaluate untrusted text beginning with
         # formula operators. Prefix a quote for export-only neutralization.
@@ -222,8 +232,7 @@ def request_chain(db: Database, actor: Principal, ident: str) -> dict:
             "SELECT COUNT(*) FROM audit WHERE request_id=?", (ident,)
         ).fetchone()[0]
         events = conn.execute(
-            """SELECT * FROM audit WHERE request_id=?
-               ORDER BY at ASC,id ASC LIMIT 1000""",
+            AUDIT_ROWS + " WHERE a.request_id=? ORDER BY a.at ASC,a.id ASC LIMIT 1000",
             (ident,),
         ).fetchall()
         decisions = conn.execute(

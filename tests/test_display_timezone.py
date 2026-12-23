@@ -53,7 +53,7 @@ def test_user_override_and_admin_default_resolve_without_changing_utc_storage(en
     assert facts["display_timezone_default"] == "Asia/Seoul"
 
     with env.db.transaction(write=False) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 15
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 16
         row = conn.execute(
             "SELECT display_timezone FROM users WHERE id=?",
             (env.users["requester"]["id"],),

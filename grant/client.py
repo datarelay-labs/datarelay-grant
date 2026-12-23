@@ -11,6 +11,7 @@ import hmac
 import json
 import math
 import re
+import ssl
 import time
 from urllib.parse import urlsplit
 
@@ -83,7 +84,7 @@ class GrantClient:
         self._http = httpx.Client(
             base_url=origin.rstrip("/"),
             headers={"Authorization": "Bearer " + token},
-            verify=True,
+            verify=ssl.create_default_context(),
             trust_env=False,
             follow_redirects=False,
             timeout=15,

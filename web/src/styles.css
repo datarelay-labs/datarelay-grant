@@ -5,6 +5,27 @@
 #dr-main-content {
   color: var(--dr-text-primary);
 }
+.grant-login-product {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 1rem;
+  z-index: 1;
+  text-align: center;
+  color: var(--dr-text-secondary);
+  pointer-events: none;
+}
+@media (max-width: 700px), (max-height: 640px) { .grant-login-product { inset-block-start: .25rem; font-size: .75rem; } }
+/* The shell puts its dark class on this same element, where its own dark: text
+   rule cannot match. Without this the account name and icons stay unreadable. */
+.dr-theme[data-dr-theme] { color: var(--dr-text-primary); }
+/* The shell's blue needs white text; the older token set still supplies dark text. */
+.dr-theme[data-dr-theme="dark"] .dr-button--primary { color: #fff; }
+/* The shell's wordmark has fixed dark-theme colors. */
+.dr-theme[data-dr-theme="light"] aside .text-white { color: var(--dr-brand-data); }
+.dr-theme[data-dr-theme="light"] aside .text-emerald-400 { color: var(--dr-brand-relay); }
+/* Default vertical rhythm; :where keeps it weaker than any specific layout rule. */
+:where(#dr-main-content .dr-card__body) > * + * { margin-block-start: var(--dr-space-3); }
+#dr-main-content .dr-card__body > p + *, #dr-main-content .dr-card__body > * + p { margin-block-start: var(--dr-space-2); }
 .grant-stack {
   width: min(100%, 1180px);
   margin-inline: auto;
@@ -470,7 +491,6 @@ pre {
   padding: var(--dr-space-4);
   overflow-wrap: anywhere;
 }
-.grant-activity-disclosure > summary strong,
 .grant-activity-disclosure > summary span { display: block; }
 .grant-activity-disclosure > summary span {
   margin-top: .3rem;

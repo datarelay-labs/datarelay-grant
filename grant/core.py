@@ -95,6 +95,47 @@ def fingerprint(value: object) -> str:
     return hashlib.sha256(json_text(value).encode()).hexdigest()
 
 
+# Requests that expire or need a reminder at a given time (three times the same value).
+DUE = """execution_id IS NULL AND (
+    (state IN ('AWAITING','HELD') AND (deadline<=? OR (
+        collaboration_state='OPEN' AND next_reminder<=? AND reminder_count<max_reminders)))
+    OR (state='APPROVED' AND grant_until<=?))"""
+
+# What every row of a list view has in common, so SQLite skips finished history.
+# The exact rule per view stays in list_requests.
+_FAILED_DELIVERY = (
+    "EXISTS(SELECT 1 FROM outbox o WHERE o.request_id=requests.id AND o.state='FAILED')")
+VIEW_CONDITIONS = {
+    "needs": "requests.state IN ('AWAITING','HELD')",
+    "held": "requests.state='HELD'",
+    "overdue": "requests.state IN ('AWAITING','HELD','EXPIRED')",
+    "approval_overdue": "requests.state IN ('AWAITING','HELD','EXPIRED')",
+    "recent": "EXISTS(SELECT 1 FROM request_decisions v WHERE v.request_id=requests.id)",
+    "escalated": "EXISTS(SELECT 1 FROM escalations e WHERE e.request_id=requests.id)",
+    "ops_pending": "requests.state IN ('AWAITING','HELD')",
+    "ops_overdue": "requests.state IN ('AWAITING','HELD','EXPIRED')",
+    "ops_approved_unused": "requests.state='APPROVED'",
+    "ops_execution_unknown": "requests.execution_state='UNKNOWN'",
+    "ops_execution_failed": "requests.execution_state='REPORTED_FAILED'",
+    "ops_email_failed": _FAILED_DELIVERY,
+    "ops_webhook_failed": _FAILED_DELIVERY,
+    "ops_delivery_failed": _FAILED_DELIVERY,
+    "ops_decided": "requests.decision_at IS NOT NULL",
+}
+
+
+def requested_by(conn: sqlite3.Connection, row: sqlite3.Row) -> str:
+    """Name the person or the connected system that submitted this request."""
+    person = conn.execute(
+        "SELECT username FROM users WHERE id=?", (row["requester_id"],)
+    ).fetchone()
+    if person:
+        return person["username"]
+    return conn.execute(
+        "SELECT name FROM integrations WHERE id=?", (row["integration_id"],)
+    ).fetchone()["name"] + " (connected system)"
+
+
 class Core:
     def __init__(self, db: Database, settings: Settings):
         self.db, self.settings = db, settings
@@ -2064,6 +2105,8 @@ class Core:
                 actor.id, actor.id, f'%"{actor.id}"%', actor.id, now, now,
             ])
 
+        if view in VIEW_CONDITIONS:
+            clauses.append(VIEW_CONDITIONS[view])
         for value, column in (
             (state, "requests.state"),
             (collaboration_state, "requests.collaboration_state"),
@@ -2595,12 +2638,19 @@ class Core:
 
     def maintenance(self) -> None:
         now = time.time()
+        # Look without the write lock first: this runs every second, and usually nothing is due.
+        with self.db.transaction(write=False) as conn:
+            if not (
+                conn.execute("SELECT 1 FROM requests WHERE " + DUE + " LIMIT 1", [now] * 3).fetchone()
+                or conn.execute(
+                    "SELECT 1 FROM escalations WHERE fired_at IS NULL AND due_at<=? LIMIT 1", (now,)
+                ).fetchone()
+            ):
+                return
         with self.db.transaction() as conn:
             if self._paused(conn):
                 return
-            rows = conn.execute(
-                "SELECT * FROM requests WHERE state IN ('AWAITING','HELD','APPROVED') AND execution_id IS NULL"
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM requests WHERE " + DUE, [now] * 3).fetchall()
             for escalation in conn.execute(
                 "SELECT * FROM escalations WHERE fired_at IS NULL AND due_at<=?", (now,)
             ).fetchall():
@@ -2723,7 +2773,16 @@ class Core:
             ).fetchone()
             version = version_row["version"] if version_row else None
         out["policy_version"] = version
-        out["decisions"] = [dict(r) for r in conn.execute("SELECT actor_id,decision,reason,decided_at FROM request_decisions WHERE request_id=? ORDER BY decided_at,actor_id", (row["id"],)).fetchall()]
+        out["requested_by"] = requested_by(conn, row)
+        out["decisions"] = [
+            dict(r)
+            for r in conn.execute(
+                """SELECT d.actor_id,u.username AS actor_name,d.decision,d.reason,d.decided_at
+                   FROM request_decisions d LEFT JOIN users u ON u.id=d.actor_id
+                   WHERE d.request_id=? ORDER BY d.decided_at,d.actor_id""",
+                (row["id"],),
+            ).fetchall()
+        ]
         plan = out["approval_plan"] or {
             "mode": "SINGLE", "members": [row["approver_id"]], "required": 1,
         }
@@ -2823,8 +2882,9 @@ class Core:
             out["comments"] = [
                 dict(comment)
                 for comment in conn.execute(
-                    """SELECT id,author_id,kind,body,created_at FROM request_comments
-                       WHERE request_id=? ORDER BY created_at,id""",
+                    """SELECT c.id,c.author_id,u.username AS author_name,c.kind,c.body,c.created_at
+                       FROM request_comments c LEFT JOIN users u ON u.id=c.author_id
+                       WHERE c.request_id=? ORDER BY c.created_at,c.id""",
                     (row["id"],),
                 ).fetchall()
             ]
@@ -2832,7 +2892,9 @@ class Core:
             out["timeline"] = [
                 {**dict(r), "detail": json.loads(r["detail"])}
                 for r in conn.execute(
-                    "SELECT * FROM audit WHERE request_id=? ORDER BY at,id", (row["id"],)
+                    """SELECT a.*,u.username AS actor_name FROM audit a
+                       LEFT JOIN users u ON u.id=a.actor
+                       WHERE a.request_id=? ORDER BY a.at,a.id""", (row["id"],)
                 ).fetchall()
             ]
         return out

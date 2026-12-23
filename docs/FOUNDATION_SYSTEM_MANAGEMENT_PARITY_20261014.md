@@ -1,5 +1,8 @@
 # Foundation System Management parity — Grant vs Control (2026-10-14)
 
+> 2026-12-23: accounts, roles, MFA, sessions and administrator networks are implemented
+> since this record was written. Current state: [traceability](TRACEABILITY.md).
+
 ## 2026-10-16 current consumer state — Foundation RC50
 
 The original RC41 text below is retained as the historical parity baseline.

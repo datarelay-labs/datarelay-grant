@@ -3,7 +3,7 @@ import './audit-mobile.css';
 import { when } from './common';
 
 export type AuditEvent = {
-  id: string; at: number; action: string; actor: string;
+  id: string; at: number; action: string; actor: string; actor_name?: string | null;
   request_id: string | null;
   details: Record<string, string | number | boolean>;
 };
@@ -47,7 +47,7 @@ export function AuditEventTable({
           {items.map((item) => <tr key={item.id}>
             <td>{when(item.at)}</td>
             <td>{item.action}</td>
-            <td>{item.actor}</td>
+            <td>{item.actor_name ? <><strong>{item.actor_name}</strong><br /><small>{item.actor}</small></> : item.actor}</td>
             <td>{item.request_id ? (
               <Button variant="ghost" disabled={busy}
                 onClick={() => onInspect(item.request_id!)}>
@@ -74,7 +74,7 @@ export function AuditEventTable({
             <small>{when(item.at)}</small>
           </div>
           <dl className="grant-audit-mobile-facts">
-            <div><dt>Recorded actor</dt><dd>{item.actor || 'Unavailable'}</dd></div>
+            <div><dt>Recorded actor</dt><dd>{item.actor_name || item.actor || 'Unavailable'}</dd></div>
             <div><dt>Request</dt><dd>{item.request_id ?? 'System event'}</dd></div>
           </dl>
           {item.request_id ? (
@@ -133,7 +133,7 @@ export function AuditEvidenceChain({ chain }: { chain: AuditChainReport }) {
       <section className="grant-stack" aria-label="Request audit activity">
         {chain.events.length ? chain.events.map((event) => (
           <details className="grant-timeline" key={event.id}>
-            <summary>{event.action} · {when(event.at)} · {event.actor}</summary>
+            <summary>{event.action} · {when(event.at)} · {event.actor_name ?? event.actor}</summary>
             <p><strong>View recorded metadata</strong></p>
             <pre>{JSON.stringify(event.details, null, 2)}</pre>
           </details>

@@ -14,6 +14,7 @@ from .email_publication import (
     review_publication,
 )
 from .integration_diagnostics import configuration_manifest, diagnostics
+from .management_access import client_address
 from .models import (
     ApproverGroup,
     ApproverGroupUpdate,
@@ -60,6 +61,9 @@ def register_domain(app, actor, human, reader):
             from .errors import GrantError
             raise GrantError("DECISION_ORIGIN_REQUIRED", 403)
 
+    def verified_peer(request: Request) -> str:
+        return str(client_address(request, app.state.settings) or "")
+
     @app.get("/api/v1/decision-intents/{token}")
     def preview_decision_link(token: str, request: Request):
         # Preserve the *identical issued capability URL* for older emails
@@ -91,7 +95,7 @@ def register_domain(app, actor, human, reader):
         from .decision_links import DecisionLinks
         require_decision_origin(request)
         return DecisionLinks(core.db, core.settings).verify(
-            token, body.pin, request.client.host if request.client else "unknown",
+            token, body.pin, verified_peer(request),
         )
 
     @app.post("/api/v1/decision-intents/{token}/confirm")
@@ -119,7 +123,7 @@ def register_domain(app, actor, human, reader):
         require_decision_origin(request)
         return DecisionOtp(core.db, core.settings).request(
             token, body.confirmation_token,
-            request.client.host if request.client else "unknown",
+            verified_peer(request),
         )
 
     @app.post("/api/v1/decision-intents/{token}/otp/verify")
@@ -129,7 +133,7 @@ def register_domain(app, actor, human, reader):
         require_decision_origin(request)
         return DecisionOtp(core.db, core.settings).verify(
             token, body.confirmation_token, body.otp,
-            request.client.host if request.client else "unknown",
+            verified_peer(request),
         )
 
     @app.post("/api/v1/decision-intents/{token}/mfa/verify")

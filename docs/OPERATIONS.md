@@ -199,7 +199,7 @@ NOT a disaster-recovery restore: it intentionally excludes credentials,
 current requests, execution state and full installation identity. Never
 restore a customer installation from a v2 configuration bundle.
 
-Backup/restore and schema-v15 upgrade checks must retain historical audit,
+Backup/restore and schema-v16 upgrade checks must retain historical audit,
 versioned policies, imported Drafts and full message templates, request
 action fingerprints, approver groups, delegations, comments and credential
 status. Isolated database copies are not evidence that external execution
@@ -457,7 +457,7 @@ If a change-request deadline expires, the requester may create a new linked
 replacement without cancelling the now-expired original. Every replacement
 requires fresh action-bound approval; the original timeline remains immutable.
 
-The current development candidate uses additive schema v15:
+The current development candidate uses additive schema v16:
 v8 is the prior collaboration baseline, v9 introduces durable approval
 assignments and policy-versioned Deny reasons, v10 adds protected email PIN
 issuance and confirmation, v11 introduces customer verification snapshots
@@ -466,8 +466,8 @@ account TOTP evidence bound to a live signed-in session, v13 adds versioned
 visual notification design/publication and immutable asset metadata, v14
 adds durable reviewed notification test-send attempts, and v15 adds only
 presentation metadata for the platform display-timezone default and optional
-per-user IANA timezone override. Persisted business timestamps remain UTC.
-Legacy v1-v14 schemas migrate forward through supported steps, including re-entry safety for
+per-user IANA timezone override. v16 adds indexes only. Persisted business timestamps remain UTC.
+Legacy v1-v15 schemas migrate forward through supported steps, including re-entry safety for
 previously added columns. Existing persisted requests do NOT
 automatically acquire fresh loginless decision links on migration.
 Back up before a non-disposable upgrade and validate on an isolated
@@ -476,6 +476,28 @@ silently misinterpreting authorization. Manually changing
 PRAGMA user_version is never a rollback. Use the protected pre-upgrade
 backup and operator reconciliation procedure above. No upgrade, production
 deployment or release is approved by these developer-only migrations.
+
+## Installed-package acceptance
+
+`tests/acceptance` installs a real package with `grantctl` and checks the Core
+scenarios of [the scenario contract](FULL_USER_E2E_SCENARIOS.md) on it: separate
+people over HTTPS through nginx, a mail server with STARTTLS, sign-in and separate
+mailboxes, an HTTPS receiver with a private certificate, the public CLI, restarts,
+backup and restore. The browser scenarios and the load profile then run on the same
+installed files.
+
+Run it as root on a disposable test host, never on a host with a Grant
+installation in use:
+
+```sh
+tests/acceptance/run.sh <package> <commit> <sha256> /srv/grant-acceptance-1 <checkout-user>
+# After removing that service, repeat on the same package:
+tests/acceptance/run.sh <package> <commit> <sha256> /srv/grant-acceptance-2 <checkout-user> /srv/grant-acceptance-1
+```
+
+`ledger.tsv` contains one row per scenario. `PASS` there means a scripted check on
+an installed build. It is not acceptance by a person, a real mail provider, Control
+or Stellar Cyber.
 
 ## G10A mailbox-decision operator investigation (backend candidate only)
 

@@ -463,6 +463,15 @@
    ["column", "users", "display_timezone", "TEXT", 0, 0]
   ],
   "remove": []
+  },
+  "16": {
+  "add": [
+   ["index", "outbox", "outbox_request", 0, "c", ["request_id", "created_at"]],
+   ["index", "requests", "requests_recent", 0, "c", ["created_at", "id"]],
+   ["index", "requests", "requests_open", 0, "c", ["state", "deadline"]],
+   ["index", "audit", "audit_recent", 0, "c", ["at", "id"]]
+  ],
+  "remove": []
   }
  }
 }

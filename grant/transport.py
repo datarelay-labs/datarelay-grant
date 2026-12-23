@@ -126,7 +126,9 @@ def send_webhook(settings: Settings, destination: dict, payload: str, event_id: 
         ).hexdigest()
         headers["X-Grant-Signature"] = "sha256=" + signature
     with (
-        httpx.Client(verify=True, follow_redirects=False, trust_env=False, timeout=10) as client,
+        # The host trust store, so receivers with an operator-installed CA work, as mail does.
+        httpx.Client(verify=ssl.create_default_context(), follow_redirects=False,
+                     trust_env=False, timeout=10) as client,
         client.stream("POST", destination["url"], content=data, headers=headers) as response,
     ):
         if not 200 <= response.status_code < 300:

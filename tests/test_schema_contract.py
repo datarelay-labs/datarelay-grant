@@ -322,7 +322,7 @@ def test_failed_upgrade_rolls_back_to_the_exact_previous_installation(
         raise RuntimeError("DISPOSABLE_LAST_STEP_FAILURE")
 
     with monkeypatch.context() as patch:
-        patch.setattr(Database, "_migrate_v14_to_v15", staticmethod(interrupted))
+        patch.setattr(Database, "_migrate_v15_to_v16", staticmethod(interrupted))
         with pytest.raises(RuntimeError, match="DISPOSABLE_LAST_STEP_FAILURE"):
             Database(source)
     assert Database.inspect_existing(source) == (version, "0")
@@ -330,6 +330,20 @@ def test_failed_upgrade_rolls_back_to_the_exact_previous_installation(
         assert list(conn.iterdump()) == dump
     Database(source)
     assert Database.inspect_existing(source)[0] == CURRENT_SCHEMA_VERSION
+
+
+def test_request_history_is_read_through_indexes(tmp_path):
+    """Lists look up deliveries for every row; a scan there took a minute with 20,000 requests."""
+    path = tmp_path / "db.sqlite"
+    Database(path)
+    with closing(sqlite3.connect(path)) as conn:
+        for query, index in (
+            ("SELECT id FROM outbox WHERE request_id='r' ORDER BY created_at,id", "outbox_request"),
+            ("SELECT * FROM requests ORDER BY created_at DESC,id DESC LIMIT 100", "requests_recent"),
+            ("SELECT * FROM audit ORDER BY at DESC,id DESC LIMIT 50", "audit_recent"),
+        ):
+            plan = " ".join(row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + query))
+            assert index in plan, plan
 
 
 def test_failed_first_creation_leaves_no_partial_schema(tmp_path, monkeypatch):

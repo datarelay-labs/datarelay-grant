@@ -14,10 +14,12 @@ from contextlib import closing, contextmanager
 from copy import deepcopy
 from pathlib import Path
 
+from .errors import GrantError
 from .mail_templates import DEFAULT_EVENT_TEMPLATES, DEFAULT_MAIL_TEMPLATE
 from .schema_contract import SchemaContractError, verify_installation
 
-CURRENT_SCHEMA_VERSION = 15
+CURRENT_SCHEMA_VERSION = 16
+BUSY_SECONDS = 10
 
 
 def _ensure_private_database_path(path: Path) -> None:
@@ -289,7 +291,11 @@ CREATE TABLE IF NOT EXISTS notification_assets (
  id TEXT PRIMARY KEY, media_type TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
  data BLOB NOT NULL, created_by TEXT NOT NULL, created_at REAL NOT NULL
 );
-PRAGMA user_version=15;
+CREATE INDEX IF NOT EXISTS outbox_request ON outbox(request_id,created_at);
+CREATE INDEX IF NOT EXISTS requests_recent ON requests(created_at,id);
+CREATE INDEX IF NOT EXISTS requests_open ON requests(state,deadline);
+CREATE INDEX IF NOT EXISTS audit_recent ON audit(at,id);
+PRAGMA user_version=16;
 """
 
 
@@ -844,18 +850,33 @@ class Database:
         )
         conn.execute("PRAGMA user_version=15")
 
+    @staticmethod
+    def _migrate_v15_to_v16(conn: sqlite3.Connection) -> None:
+        # Indexes only. Without them lists read every delivery ever made, once per row.
+        for name, columns in (
+            ("outbox_request", "outbox(request_id,created_at)"),
+            ("requests_recent", "requests(created_at,id)"),
+            ("requests_open", "requests(state,deadline)"),
+            ("audit_recent", "audit(at,id)"),
+        ):
+            conn.execute(f"CREATE INDEX IF NOT EXISTS {name} ON {columns}")
+        conn.execute("PRAGMA user_version=16")
+
     def connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.path), timeout=10, isolation_level=None)
+        conn = sqlite3.connect(str(self.path), timeout=BUSY_SECONDS, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA busy_timeout=10000")
         return conn
 
     @contextmanager
     def transaction(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
         conn = self.connect()
         try:
-            conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            try:
+                conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            except sqlite3.OperationalError as exc:
+                # Nothing has started, so the caller may safely repeat the request.
+                raise GrantError("DATABASE_BUSY", 503) from exc
             yield conn
             conn.commit()
         except BaseException:

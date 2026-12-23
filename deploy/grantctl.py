@@ -268,16 +268,15 @@ WantedBy={'multi-user' if system else 'default'}.target
     def install(self, args: argparse.Namespace) -> None:
         if self.record.exists() or self.config.exists():
             raise Refused("An installation or its state already exists here; use upgrade")
-        if self.service == "systemd":
-            if os.geteuid():
-                raise Refused("A system service needs root; or use --service systemd-user")
-            if run("getent", "passwd", ACCOUNT).returncode:
-                made = run("useradd", "--system", "--home-dir", self.state,
-                           "--shell", "/usr/sbin/nologin", ACCOUNT)
-                if made.returncode:
-                    raise Refused(f"Could not create the service account: {made.stderr.strip()}")
+        if self.service == "systemd" and os.geteuid():
+            raise Refused("A system service needs root; or use --service systemd-user")
         self.prefix.mkdir(parents=True, exist_ok=True)
         release = self.stage(args.archive, args.head, args.sha256)
+        if self.service == "systemd" and run("getent", "passwd", ACCOUNT).returncode:
+            made = run("useradd", "--system", "--home-dir", self.state,
+                       "--shell", "/usr/sbin/nologin", ACCOUNT)
+            if made.returncode:
+                raise Refused(f"Could not create the service account: {made.stderr.strip()}")
         for directory in (self.state, self.backups):
             directory.mkdir(parents=True, exist_ok=True, mode=0o700)
             directory.chmod(0o700)
@@ -427,6 +426,7 @@ def main() -> None:
     if sys.version_info < (3, 12) or not re.match("linux", sys.platform):
         raise Refused("Python 3.12 or newer on Linux is required")
     os.umask(0o022)
+    os.environ["PATH"] = os.environ.get("PATH", "") + ":/usr/sbin:/usr/bin:/sbin:/bin"
     site = Installation(args)
     if args.service is None:
         site.service = site.history()["service"] if site.record.exists() else "systemd"

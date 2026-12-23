@@ -216,7 +216,7 @@ export function RequestCollaboration({
     <div className="grant-stack">
       {(row.comments ?? []).map((message) => <div key={message.id} className="grant-timeline">
         <strong>{caption[message.kind]}</strong>
-        <small>{when(message.created_at)} · User {message.author_id === user.id ? 'you' : message.author_id}</small>
+        <small>{when(message.created_at)} · {message.author_id === user.id ? 'You' : message.author_name ?? message.author_id}</small>
         <p>{message.body}</p>
       </div>)}
       {!row.comments?.length && <p>No comments yet. Participants can ask questions or supply safe context.</p>}

@@ -93,6 +93,7 @@ RFC 9457 form.
 | 413, 415 | `BODY_TOO_LARGE`, `JSON_REQUIRED` | Send JSON up to 64 KB |
 | 422 | `INVALID_INPUT` with `fields` | Correct the content |
 | 429 | | Wait. The limit is 600 calls per minute for one credential or address. |
+| 503 | `DATABASE_BUSY` | Nothing was changed. Repeat the request. |
 | 503 | `RECOVERY_RECONCILIATION_REQUIRED` | Grant was restored and is paused. Do not act; retry later. |
 
 After a timeout, repeat a request with the same `external_id` or `execution_id`;

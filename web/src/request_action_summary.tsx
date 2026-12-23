@@ -30,6 +30,7 @@ export function RequestActionSummary({
       ) : null}
 
       <dl className="grant-facts">
+        {row.requested_by ? <><dt>Requested by</dt><dd>{row.requested_by}</dd></> : null}
         <dt>Operation</dt><dd>{row.action.kind}</dd>
         <dt>Target</dt><dd>{row.action.target}</dd>
         {parameters.length ? (

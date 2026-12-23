@@ -85,7 +85,7 @@ export function RequestEvidence({
             {votes.map((vote) => {
               const index = seats.indexOf(vote.actor_id);
               return <li key={vote.actor_id}>
-                <strong>{index >= 0 ? 'Approval seat ' + (index + 1) : 'Recorded reviewer vote'}</strong>
+                <strong>{index >= 0 ? 'Approval seat ' + (index + 1) : 'Recorded reviewer vote'}{vote.actor_name ? ' · ' + vote.actor_name : ''}</strong>
                 {' · '}<State value={vote.decision} />
                 <small>{when(vote.decided_at)}</small>
                 <p>{vote.reason || 'No decision reason recorded.'}</p>
@@ -134,7 +134,7 @@ export function RequestEvidence({
           {row.timeline?.map((event) => (
             <div className="grant-timeline" key={event.id}>
               <strong>{event.action}</strong>
-              <small>{when(event.at)} · {event.actor}</small>
+              <small>{when(event.at)} · {event.actor_name ?? event.actor}</small>
               <details>
                 <summary>Event evidence</summary>
                 <pre>{JSON.stringify(event.detail, null, 2)}</pre>

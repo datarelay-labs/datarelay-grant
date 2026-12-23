@@ -13,7 +13,7 @@ import time
 
 from .config import Settings
 from .db import Database, audit, uid
-from .decision_links import _active, _digest, _limit, _row_by_digest
+from .decision_links import _active, _digest, _limit, _peer_limit, _row_by_digest
 from .errors import GrantError
 from .verification_policy import current_required
 
@@ -86,7 +86,7 @@ class DecisionOtp:
             if previous and now - previous["issued_at"] < OTP_REISSUE_SECONDS:
                 raise GrantError("EMAIL_OTP_REISSUE_COOLDOWN", 429)
             if not all((
-                _limit(conn, self.settings, "otp-request-peer:" + peer, 30, now, 300),
+                _peer_limit(conn, self.settings, "otp-request-peer:", peer, now, 300),
                 _limit(
                     conn, self.settings,
                     "otp-request-recipient:" + state["recipient_id"], 5, now, 3600,
@@ -175,7 +175,7 @@ class DecisionOtp:
             if not challenge or challenge["state"] != "ACTIVE" or challenge["expires_at"] <= now:
                 raise GrantError("EMAIL_OTP_EXPIRED_OR_USED", 409)
             if not all((
-                _limit(conn, self.settings, "otp-verify-peer:" + peer, 30, now, 300),
+                _peer_limit(conn, self.settings, "otp-verify-peer:", peer, now, 300),
                 _limit(conn, self.settings,
                        "otp-verify-recipient:" + state["recipient_id"], 20, now, 300),
                 _limit(conn, self.settings, "otp-verify-install", 600, now, 300),

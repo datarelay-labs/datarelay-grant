@@ -35,7 +35,7 @@ export function InboxSelectedRequestPreview({
       <p><strong>{row.title}</strong></p>
       <dl className="grant-facts">
         <dt>External request</dt><dd>{row.external_id||'—'}</dd>
-        <dt>Requester</dt><dd>{row.requester_id||'Unavailable'}</dd>
+        <dt>Requester</dt><dd>{row.requested_by||row.requester_id||'Unavailable'}</dd>
         <dt>Exact action</dt><dd><code>{row.action.kind}</code></dd>
         <dt>Target</dt><dd><code>{row.action.target}</code></dd>
         <dt>Reason</dt><dd>{row.reason||'No reason provided'}</dd>

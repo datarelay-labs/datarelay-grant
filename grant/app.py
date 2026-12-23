@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from urllib.parse import urlsplit
@@ -12,7 +13,6 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
-from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from .auth import Auth
@@ -40,6 +40,29 @@ def request_limits(request: Request, settings: Settings) -> list[tuple[str, int,
         (f"http-credential:{credential}", CALLER_REQUESTS_PER_MINUTE, 60),
         ("http-installation", INSTALLATION_REQUESTS_PER_MINUTE, 60),
     ]
+
+
+class RequestCounter:
+    """Count requests in memory: a database write per request, even for reading,
+    made every page wait for the disk. One process serves an installation, and
+    losing a one-minute count at a restart is harmless. Sign-in and PIN attempts
+    stay in the database.
+    """
+
+    def __init__(self) -> None:
+        self.windows: dict[str, tuple[int, float]] = {}
+
+    def check(self, limits: list[tuple[str, int, int]]) -> None:
+        now, exceeded = time.monotonic(), False
+        if len(self.windows) > 10_000:
+            self.windows = {k: v for k, v in self.windows.items() if v[1] > now}
+        for key, limit, seconds in limits:
+            hits, until = self.windows.get(key, (0, 0.0))
+            hits, until = (hits + 1, until) if until > now else (1, now + seconds)
+            self.windows[key] = hits, until
+            exceeded = exceeded or hits > limit
+        if exceeded:
+            raise GrantError("RATE_LIMITED", 429)
 
 
 def unique_object(pairs):
@@ -91,7 +114,7 @@ def _error_response(request: Request, status: int, error: dict) -> JSONResponse:
 def create_app(settings: Settings) -> FastAPI:
     db = Database(settings.database)
     auth, core, worker = Auth(db, settings), Core(db, settings), Worker(db, settings)
-    stop = threading.Event()
+    stop, counter = threading.Event(), RequestCounter()
 
     def worker_loop():
         while not stop.is_set():
@@ -186,8 +209,7 @@ def create_app(settings: Settings) -> FastAPI:
                         and request.url.path.startswith("/api/v1/decision-intents/")
                     )
                 ):
-                    # Off the event loop: waiting for a write lock must not stop other requests.
-                    await run_in_threadpool(auth.rates, *request_limits(request, settings))
+                    counter.check(request_limits(request, settings))
             response = await call_next(request)
         except GrantError as exc:
             response = await grant_error(request, exc)

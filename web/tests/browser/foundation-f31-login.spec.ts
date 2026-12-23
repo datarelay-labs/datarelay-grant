@@ -90,6 +90,8 @@ test('F31 Control login completes Grant-native MFA TOTP and recovery without app
     const uri = await uriCode.textContent();
     const secret = new URL(uri ?? '').searchParams.get('secret');
     expect(secret).toBeTruthy();
+    // Enrollment deliberately accepts only the current code, so do not enter one about to expire.
+    await expect.poll(() => Date.now() % 30_000, { timeout: 30_000 }).toBeLessThan(20_000);
     await page.getByLabel('Confirm authentication code', { exact: true }).fill(totpCode(secret!));
     await page.getByRole('button', { name: 'Confirm MFA', exact: true }).click();
     const recoveryList = page.getByRole('list', { name: 'Recovery codes', exact: true });

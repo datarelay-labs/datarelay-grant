@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   canConfirmEmailDecision, decisionReason, isPinForDigits, isSixDigitCode,
   initialStageForProof, stageAfterStepUp,
@@ -195,6 +195,17 @@ export function EmailDecisionPortal({ choice, adapter, pinDigits = 4 }: EmailDec
               <>
                 <dt>Action</dt>
                 <dd>{proof.summary.action}</dd>
+              </>
+            ) : null}
+            {proof.details?.parameters.map(([name, value]) => (
+              <Fragment key={name}><dt>{name}</dt><dd>{value}</dd></Fragment>
+            ))}
+            {proof.details ? (
+              <>
+                <dt>Requested by</dt>
+                <dd>{proof.details.requestedBy}</dd>
+                <dt>Reason</dt>
+                <dd>{proof.details.reason || 'No reason provided'}</dd>
               </>
             ) : null}
           </dl>

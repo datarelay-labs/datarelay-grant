@@ -362,6 +362,17 @@ def _limit(conn: sqlite3.Connection, settings: Settings, key: str,
     return True
 
 
+def _peer_limit(conn: sqlite3.Connection, settings: Settings, name: str, peer: str,
+                now: float, seconds: int) -> bool:
+    """Limit one verified client address.
+
+    Without a verified address every person arrives from the same reverse proxy,
+    so a shared count would let one of them block all others. The recipient and
+    installation limits apply in both cases.
+    """
+    return not peer or _limit(conn, settings, name + peer, 30, now, seconds)
+
+
 class DecisionLinks:
     def __init__(self, db: Database, settings: Settings):
         self.db, self.settings = db, settings
@@ -391,7 +402,7 @@ class DecisionLinks:
             state = _row_by_digest(conn, digest)
             _active(conn, self.settings, state, now)
             if not all((
-                _limit(conn, self.settings, "source:" + peer, 30, now, 60),
+                _peer_limit(conn, self.settings, "source:", peer, now, 60),
                 _limit(conn, self.settings, "recipient:" + state["recipient_id"], 15, now, 300),
                 _limit(conn, self.settings, "installation", 600, now, 60),
             )):
@@ -438,7 +449,10 @@ class DecisionLinks:
             item = conn.execute(
                 "SELECT * FROM requests WHERE id=?", (state["request_id"],),
             ).fetchone()
+            from .core import requested_by
+
             effective_mode = current_required(conn, item)
+            requester = requested_by(conn, item)
         action = json.loads(item["action"])
         return {
             "confirmation_token": context, "expires_in": CONFIRM_SECONDS,
@@ -447,6 +461,10 @@ class DecisionLinks:
                 "title": item["title"],
                 "action_kind": action["kind"],
                 "target": action["target"],
+                # Without these an approver would confirm something not shown.
+                "parameters": action["parameters"],
+                "reason": item["reason"],
+                "requested_by": requester,
                 "deadline": item["deadline"],
                 "denial_reason_required": bool(item["denial_reason_required"]),
             },

@@ -141,6 +141,12 @@ function readPinVerification(
     assurance: observedMode === 'EMAIL_PIN' ? 'PIN_VERIFIED' :
       observedMode === 'EMAIL_PIN_PLUS_OTP' ? 'OTP_REQUIRED' : 'MFA_REQUIRED',
     summary: { subject: title, action: kind + ' → ' + target },
+    ...(request.parameters === undefined ? {} : { details: {
+      requestedBy: text(request.requested_by, 200),
+      reason: typeof request.reason === 'string' ? request.reason : invalid(),
+      parameters: Object.entries(object(request.parameters)).map(([name, value]): [string, string] =>
+        [name, typeof value === 'string' ? value : JSON.stringify(value)]),
+    } }),
     denialReasonRequired,
   };
   if (initialStageForProof(proof, selected) === 'invalid') return invalid();

@@ -17,6 +17,8 @@ export interface EmailDecisionProof {
   assurance: EmailDecisionAssurance;
   /** Bounded details released by the server only after correct PIN. */
   summary: { subject: string; action?: string };
+  /** What else the person must see before confirming. */
+  details?: { requestedBy: string; reason: string; parameters: [string, string][] };
   denialReasonRequired: boolean;
 }
 

@@ -126,6 +126,8 @@ export function GrantF31ControlLogin({ onAuthenticated }: {
 
   return (
     <>
+      {/* The shared page has no product setting yet and describes another product. */}
+      <p className="grant-login-product"><strong>DataRelay Grant</strong> · Approval before sensitive actions</p>
       <PlatformLoginPage adapter={adapter} onAuthenticated={onAuthenticated} />
       {legacyChallenge && (
         <aside className="mx-auto max-w-[420px] px-5 pb-5 text-sm text-gdc-foreground">

@@ -1,3 +1,15 @@
+## 2026-12-23 — Grant 1.0 completion candidate
+
+See [traceability](TRACEABILITY.md) for every workstream, the defects found and what
+is open. New in this step: native install, upgrade with automatic return, and
+rollback ([install guide](INSTALL_GUIDE.md)); account, role, MFA, session and network
+administration; replacement of a lost decision mail; readable text in both themes;
+scripted acceptance of an installed package; administrator, user and API documents.
+
+Not available in the console, and shown as such: audit retention, SMTP and HTTPS
+settings, database restore. Not accepted: real mail provider, installed DataRelay
+Control, Stellar Cyber, production use and release.
+
 ## 2026-12-23 — WP1 one schema contract for diagnosis, backup, restore and upgrade
 
 Before this change a file with only a `runtime` table and `user_version=15` was
