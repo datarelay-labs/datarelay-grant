@@ -67,8 +67,8 @@ CI environment: native mapped Grant checks retain the pinned shared governance,
 adoption and enforcement jobs. API/static checks run without private SDK access;
 web checks independently require read-only access to the private Foundation source.
 No private SDK source is vendored/published into this public repository. Missing
-`FOUNDATION_READ_TOKEN` fails the web job explicitly; it is not skipped or reported
-as success. Creating/expanding that credential remains an operator security boundary.
+access fails the web job explicitly ([setup](OPERATIONS.md#github-ci-private-dependency-access));
+it is not skipped or reported as success. Creating/expanding that credential remains an operator security boundary.
 Measured bounded API cases (~60s) and frontend unit/type/build (~10s) use medium
 scenario cost; actual browser/full qualification remains a separate expensive gate.
 

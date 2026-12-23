@@ -602,16 +602,31 @@ and browser traces private; do not upload `.e2e/fixture.json` or raw trace archi
 
 ## GitHub CI private dependency access
 
-The mapped `Grant checks` workflow separates public API/static checks from Foundation
-web checks. The latter requires a repository Actions secret `FOUNDATION_READ_TOKEN`
-with Contents: read on `datarelay-labs/datarelay-product-foundation` only. It needs no
-write, administration or organization-secret permissions. A missing secret fails
-explicitly as `FOUNDATION_CI_READ_ACCESS_REQUIRED`, an expired or revoked one as
-`FOUNDATION_CI_READ_ACCESS_REJECTED`; do not bypass that result or copy
-private SDK packages into the public repository. Existing host credentials are never
-exported into Actions automatically. Provisioning this narrowly scoped secret requires
-the owner's credential/permission approval. The secret created on 2026-10-13
-worked until 2026-10-24 and has been rejected since 2026-11-21.
+`Grant checks` has two jobs. The API and static job needs no private access: the
+server installs from public packages only. The web job builds against the private
+Foundation source and needs permission to read
+`datarelay-labs/datarelay-product-foundation`, and nothing else. The owner sets up
+one of these:
+
+1. **GitHub App (recommended).** Its key does not expire and belongs to no person;
+   each run makes a token that reads this one repository and is revoked afterwards.
+   Create an organization App with the repository permission *Contents: read-only*,
+   no webhook, installable on this organization only. Install it on
+   `datarelay-product-foundation` only. In this repository's Actions settings, store
+   its client ID as the variable `FOUNDATION_APP_CLIENT_ID` and a generated private
+   key as the secret `FOUNDATION_APP_PRIVATE_KEY`.
+2. **Fine-grained personal token.** Resource owner `datarelay-labs`, only
+   `datarelay-product-foundation`, *Contents: read-only*. Store it as the secret
+   `FOUNDATION_READ_TOKEN` and replace it before it expires. It is used only while
+   `FOUNDATION_APP_CLIENT_ID` is not set.
+
+Without access the job fails with `FOUNDATION_CI_READ_ACCESS_REQUIRED`, with an
+expired or revoked token with `FOUNDATION_CI_READ_ACCESS_REJECTED`. Never work around
+that by committing private packages: this repository is public, and
+`tests/test_no_private_artifacts.py` fails if one is tracked. GitHub Packages, the
+official Foundation channel, does not yet carry the family that Grant is built on
+(`web/foundation.lock.json`, `web/foundation-f31.lock.json`), and granting a public
+repository access to a private package may also open it to forks.
 
 The checkout action uses the credential only to retrieve the exact pinned Foundation
 commit with `persist-credentials: false`. Source staging then revalidates all package

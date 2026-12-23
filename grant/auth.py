@@ -15,16 +15,11 @@ from dataclasses import dataclass
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from datarelay_onprem_security.totp import (
-    new_recovery_codes,
-    new_totp_secret,
-    provisioning_uri,
-    verify_totp,
-)
 
 from .config import Settings
 from .db import Database, audit, json_text, uid
 from .errors import GrantError
+from .totp import matching_step, new_recovery_codes, new_secret, provisioning_uri
 
 PASSWORDS = PasswordHasher()
 DUMMY_HASH = PASSWORDS.hash(secrets.token_urlsafe(32))
@@ -334,7 +329,7 @@ class Auth:
 
     def enroll(self, actor: Principal) -> dict:
         self.rate("enroll:" + actor.id, 5, 300)
-        secret = new_totp_secret()
+        secret = new_secret()
         with self.db.transaction() as conn:
             require_current_authority(conn, actor)
             user = conn.execute("SELECT * FROM users WHERE id=?", (actor.id,)).fetchone()
@@ -353,7 +348,7 @@ class Auth:
 
     def confirm_enrollment(self, actor: Principal, code: str) -> list[str]:
         self.rate("mfa:" + actor.id, 10, 300)
-        recovery = list(new_recovery_codes(8))
+        recovery = new_recovery_codes()
         with self.db.transaction() as conn:
             require_current_authority(conn, actor)
             row = conn.execute(
@@ -363,12 +358,10 @@ class Auth:
             if not row or user[0]:
                 raise GrantError("NO_PENDING_ENROLLMENT")
             pending = self.settings.unseal(row[0])
-            step = int(time.time() // 30)
-            # Use Foundation's RFC 6238 verifier. Grant retains the protected
-            # enrollment/session store and enforces its own authorization.
-            if pending["until"] < time.time() or verify_totp(
-                pending["secret"], code, now=time.time(), allowed_drift_steps=0
-            ) is None:
+            now = time.time()
+            # Turning MFA on accepts only the current code, not a neighbouring one.
+            step = matching_step(pending["secret"], code, now=now, neighbours=0)
+            if pending["until"] < now or step is None:
                 raise GrantError("INVALID_MFA_CODE", 401)
             conn.execute(
                 "UPDATE users SET totp_secret=?,totp_last_step=?,recovery_hashes=? WHERE id=?",
@@ -407,20 +400,17 @@ class Auth:
                     "UPDATE users SET recovery_hashes=? WHERE id=?", (json_text(hashes), actor.id)
                 )
             else:
-                prior_counter = int(user["totp_last_step"])
-                matched_counter = verify_totp(
-                    self.settings.unseal(user["totp_secret"]),
-                    code,
-                    now=now,
-                    last_counter=prior_counter if prior_counter >= 0 else None,
+                step = matching_step(
+                    self.settings.unseal(user["totp_secret"]), code,
+                    now=now, used_step=user["totp_last_step"],
                 )
-                if matched_counter is None:
+                if step is None:
                     raise GrantError("INVALID_MFA_CODE", 401)
                 # Keep counter consumption and session admission in ONE native
                 # SQLite transaction. Grant approval-email MFA is unrelated.
                 conn.execute(
                     "UPDATE users SET totp_last_step=? WHERE id=?",
-                    (matched_counter, actor.id),
+                    (step, actor.id),
                 )
             conn.execute(
                 "UPDATE sessions SET mfa_pending=0,expires_at=? WHERE token_hash=?",

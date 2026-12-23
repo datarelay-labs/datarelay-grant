@@ -21,7 +21,7 @@ def test_private_control_first_handoff_pinned_to_exact_foundation_head():
         timeout=20,
     )
     assert result.returncode == 0, result.stderr
-    assert "FOUNDATION_PF106_METADATA_AND_GRANT_LEGACY_RUNTIME=PASS" in result.stdout
+    assert "FOUNDATION_PF106_METADATA=PASS" in result.stdout
     assert "private artifacts NOT CHECKED" in result.stdout
 
 

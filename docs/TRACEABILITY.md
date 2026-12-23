@@ -26,8 +26,8 @@ product or provider.
 | G11 DataRelay execution | `client.py`, `consumer_guard.py`, consume/result API | S I | X: Control has not merged its guard ([G11](G11_EXTERNAL_ACCEPTANCE.md)) |
 | G11 Stellar Cyber | Same request API, `feedback_guard.py` | S | X: no approved test tenant or receiver |
 | G12 package and lifecycle | `schema_contract.py`, `db.py`, `deploy/grantctl.py`, `tools/build_candidate.py` | S I | Release approval, license decision |
-| PF-01/02 Foundation and shared shell | `web/foundation*.lock.json`, `grant_control_*` | S B I | Hosted web CI needs a valid Foundation read credential |
-| PF-03 accounts, roles, MFA, sessions, networks | `account_admin.py`, `management_access.py`, `access_administration.tsx` | S B I | – |
+| PF-01/02 Foundation and shared shell | `web/foundation*.lock.json`, `grant_control_*` | S B I | Hosted web CI needs the owner to set up Foundation read access |
+| PF-03 accounts, roles, MFA, sessions, networks | `account_admin.py`, `totp.py`, `management_access.py`, `access_administration.tsx` | S B I | – |
 | PF-04 host settings | Read-only facts | S B I | HTTPS, SMTP and database restore stay with the server operator |
 | PF-05 user acceptance | `tests/acceptance`, `web/tests/browser` | B I | People other than the developers, real mailboxes |
 | PF-06 release | – | – | Owner approval |
@@ -49,4 +49,5 @@ product or provider.
 | Requester missing on the request page, audit showed only account IDs | Hard to judge or reconstruct a decision | Names added; `test_audit_evidence.py` |
 | No page offered a new decision mail | A lost mail could not be replaced | Request page; `decision-mail-reissue.spec.ts` |
 | Account name, buttons, menu icon and light-theme logo hard or impossible to read | Unusable for some people | `readable-contrast.spec.ts` checks every page in both themes |
+| The server needed a private Foundation package that was stored in this public repository | Merging would have published it on `main` | Own RFC 6238 code check, identical results; `test_totp.py`, `test_no_private_artifacts.py` |
 | Dependencies with known vulnerabilities | cryptography, Pillow, certifi, OpenTelemetry | Updated |

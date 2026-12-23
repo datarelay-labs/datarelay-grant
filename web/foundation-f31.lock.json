@@ -23,8 +23,7 @@
     "path": ".foundation/private-native-acbdc50/datarelay_onprem_security-0.10.0.dev0-py3-none-any.whl",
     "sha256": "29b4d2b6db1f1fd52a1b3c81ac0dd7a75d1ff835a46f3f0824e8ee7a7ed99489",
     "content_sha256": "c56a6e0adf476b2bc2799bd088a7e2edf4c1990ba1893fe27fa853c109f68e3f",
-    "grant_runtime_adopted": false,
-    "grant_runtime_wheel_sha256": "cfff22d3d24efb9bb7d6f5701515ac4616cb82029c62245494ae84bd1df81969"
+    "grant_runtime_adopted": false
   },
   "control_web_reference": [
     {

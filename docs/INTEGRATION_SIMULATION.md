@@ -97,7 +97,7 @@ does not grant GitHub the missing Contents:read token.
 4. **User E2E / CI / Release:** Two independent humans and mailboxes, real
    HTTPS/SMTP, live product effects and published release are explicitly **NOT
    tested here**. Grant `foundation-web` GitHub Actions still requires the
-   owner-provisioned `FOUNDATION_READ_TOKEN` to read private Foundation source.
+   owner-provisioned access to read private Foundation source.
    Do not fabricate credentials, relax controls, deploy or merge as a workaround.
 
 All mock SQLite databases, ephemeral listener sockets, test-only credentials

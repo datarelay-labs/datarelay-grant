@@ -1,6 +1,6 @@
 """Verify an exact private Foundation F31 consumer pin without publishing artifacts.
 
-The legacy RC50 SDK and Grant-native security Wheel remain bound separately.
+The legacy RC50 SDK remains bound separately. Grant's own server uses no Foundation Wheel.
 Metadata-only mode is safe in public API CI. Full mode validates staged private
 artifacts before building Web and never assumes Grant host/session authority.
 """
@@ -20,7 +20,6 @@ LOCK_PATH = ROOT / "web/foundation-f31.lock.json"
 SOURCE_HEAD = "acbdc50b34d2e2e819823ed1a9c7016572ab901f"
 CONTROL_COMMIT = "fc89dadcb01a262ef7881a6bca94dd4989a8b496"
 ORIGINAL_BUNDLE_SHA256 = "849bf53bbbfc410c1d75c69e1b81a4bb1e8158f38c6be9dbd89ca587b5056b3c"
-ORIGINAL_GRANT_WHEEL_SHA256 = "cfff22d3d24efb9bb7d6f5701515ac4616cb82029c62245494ae84bd1df81969"
 ALLOWED_PACKAGES = frozenset((
     "@datarelay-labs/control-clone",
     "@datarelay-labs/foundation",
@@ -64,8 +63,6 @@ def load_lock() -> dict:
         and {p["name"] for p in lock["control_first_npm_archives"]} == ALLOWED_PACKAGES
         and len(lock["control_first_npm_archives"]) == 2
         and lock["security_python_wheel"]["grant_runtime_adopted"] is False
-        and lock["security_python_wheel"]["grant_runtime_wheel_sha256"]
-            == ORIGINAL_GRANT_WHEEL_SHA256
     ):
         raise ValueError("Immutable private Foundation consumer pin is invalid")
     return lock
@@ -85,14 +82,10 @@ def verify_metadata(lock: dict) -> None:
         npm_row = npm["packages"].get("node_modules/" + alias, {})
         if npm_row.get("resolved") != expected_ref or npm_row.get("version") != "0.1.0-dev":
             raise ValueError("Grant npm lock drift: " + alias)
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    current_wheel = ".foundation/packs/datarelay_onprem_security-0.10.0.dev0-py3-none-any.whl"
-    if project["tool"]["uv"]["sources"]["datarelay-onprem-security"]["path"] != current_wheel:
-        raise ValueError("Existing Grant identity runtime must remain pinned")
     frozen = tomllib.loads((ROOT / "uv.lock").read_text())
-    native = [p for p in frozen["package"] if p["name"] == "datarelay-onprem-security"]
-    if len(native) != 1 or native[0]["wheels"][0]["hash"] != "sha256:" + ORIGINAL_GRANT_WHEEL_SHA256:
-        raise ValueError("Grant native Wheel changed without PF-03 authority")
+    local = [p["name"] for p in frozen["package"] if "path" in p["source"]]
+    if local:
+        raise ValueError(f"The Grant server must install from public packages only: {local}")
 
 
 def verify_artifacts(lock: dict) -> None:
@@ -128,11 +121,6 @@ def verify_artifacts(lock: dict) -> None:
     target = ROOT / wheel["path"]
     if not target.is_file() or wheel_content_sha(target.read_bytes()) != wheel["content_sha256"]:
         raise ValueError("Private candidate Wheel content mismatch")
-    # The installed product continues using the OLD Wheel until native Grant
-    # session, RBAC and host callbacks receive independent qualification.
-    grant_wheel = ROOT / ".foundation/packs/datarelay_onprem_security-0.10.0.dev0-py3-none-any.whl"
-    if not grant_wheel.is_file() or sha(grant_wheel.read_bytes()) != ORIGINAL_GRANT_WHEEL_SHA256:
-        raise ValueError("Unapproved Grant runtime Wheel replacement")
     reference = ROOT / lock["control_web_reference_root"]
     for artifact in lock["control_web_reference"]:
         filename = artifact["file"]
@@ -147,10 +135,10 @@ def verify(*, metadata_only: bool = False) -> None:
     lock = load_lock()
     verify_metadata(lock)
     if metadata_only:
-        print("FOUNDATION_PF106_METADATA_AND_GRANT_LEGACY_RUNTIME=PASS (private artifacts NOT CHECKED)")
+        print("FOUNDATION_PF106_METADATA=PASS (private artifacts NOT CHECKED)")
     else:
         verify_artifacts(lock)
-        print("FOUNDATION_PF106_PRIVATE_ARTIFACTS_AND_GRANT_RUNTIME_BOUNDARY=PASS")
+        print("FOUNDATION_PF106_PRIVATE_ARTIFACTS=PASS")
 
 
 if __name__ == "__main__":
