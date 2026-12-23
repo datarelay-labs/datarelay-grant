@@ -105,17 +105,21 @@ class Auth:
         self.settings = settings
 
     def rate(self, key: str, limit: int = 120, seconds: int = 60) -> None:
-        now = time.time()
+        self.rates((key, limit, seconds))
+
+    def rates(self, *limits: tuple[str, int, int]) -> None:
+        """Count one attempt against every (key, limit, seconds) and refuse any excess."""
+        now, exceeded = time.time(), False
         with self.db.transaction() as conn:
             conn.execute("DELETE FROM rate_limits WHERE until<?", (now,))
-            conn.execute(
-                "INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1",
-                (digest(key), now + seconds),
-            )
-            hits = conn.execute(
-                "SELECT hits FROM rate_limits WHERE key=?", (digest(key),)
-            ).fetchone()[0]
-        if hits > limit:
+            for key, limit, seconds in limits:
+                hits = conn.execute(
+                    """INSERT INTO rate_limits VALUES(?,1,?)
+                       ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits""",
+                    (digest(key), now + seconds),
+                ).fetchone()[0]
+                exceeded = exceeded or hits > limit
+        if exceeded:
             raise GrantError("RATE_LIMITED", 429)
 
     def create_user(

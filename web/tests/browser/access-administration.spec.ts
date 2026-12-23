@@ -1,10 +1,13 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const fixture = () => JSON.parse(fs.readFileSync(
   process.env.GRANT_E2E_FIXTURE_PATH ?? path.resolve('../.e2e/fixture.json'), 'utf8'));
 const NEW_PASSWORD = 'Replaced2@';
+// Each journey signs several separate people in and out, so allow for a busy host.
+test.describe.configure({ timeout: 180_000 });
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 async function signIn(page: Page, name: string, password = fixture().password as string) {
   await page.goto('/home');

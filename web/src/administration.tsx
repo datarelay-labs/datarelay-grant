@@ -534,7 +534,7 @@ export function Administration({ user }: { user: User }) {
               another action. An ambiguous POST is never retried automatically.
             </Alert>
           ) : null}
-          <AccountRecovery key={accountDisableAttempts.length} user={user}
+          <AccountRecovery user={user} revision={accounts.map((item) => item.id + item.status).join()}
             onChanged={() => { attemptedAccountIds.current.clear(); setAccountDisableAttempts([]); void load(); }} />
           <Card
             title="Create local account"

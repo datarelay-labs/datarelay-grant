@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from .auth import Auth
@@ -19,7 +20,26 @@ from .config import Settings
 from .core import Core
 from .db import Database
 from .errors import GrantError
+from .management_access import client_address
 from .transport import Worker
+
+CALLER_REQUESTS_PER_MINUTE = 600
+INSTALLATION_REQUESTS_PER_MINUTE = 6000
+
+
+def request_limits(request: Request, settings: Settings) -> list[tuple[str, int, int]]:
+    """Limit each caller separately, although all arrive from the same proxy.
+
+    A verified client address identifies the caller. Without one, the presented
+    credential does, and a shared limit stops callers who keep inventing new ones.
+    """
+    if address := client_address(request, settings):
+        return [(f"http:{address}", CALLER_REQUESTS_PER_MINUTE, 60)]
+    credential = request.headers.get("authorization") or request.cookies.get("grant_session", "")
+    return [
+        (f"http-credential:{credential}", CALLER_REQUESTS_PER_MINUTE, 60),
+        ("http-installation", INSTALLATION_REQUESTS_PER_MINUTE, 60),
+    ]
 
 
 def unique_object(pairs):
@@ -76,7 +96,8 @@ def create_app(settings: Settings) -> FastAPI:
     def worker_loop():
         while not stop.is_set():
             try:
-                worker.tick(limit=5)
+                if worker.tick(limit=5) == 5:
+                    continue  # More may be waiting; a full batch needs no pause.
             except Exception as exc:  # noqa: BLE001 - isolate worker failures; never log secret values
                 logging.getLogger("grant").error("Worker cycle: %s", type(exc).__name__)
             stop.wait(1)
@@ -165,7 +186,8 @@ def create_app(settings: Settings) -> FastAPI:
                         and request.url.path.startswith("/api/v1/decision-intents/")
                     )
                 ):
-                    auth.rate("http:" + (request.client.host if request.client else "unknown"), 600)
+                    # Off the event loop: waiting for a write lock must not stop other requests.
+                    await run_in_threadpool(auth.rates, *request_limits(request, settings))
             response = await call_next(request)
         except GrantError as exc:
             response = await grant_error(request, exc)

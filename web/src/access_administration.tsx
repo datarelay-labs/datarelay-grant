@@ -102,21 +102,28 @@ export function accountChange(action: AccountAction, account: ManagedAccount) {
   };
 }
 
-function useAccounts() {
+/** Accounts as saved; `revision` reloads them after a change made elsewhere on the page. */
+function useAccounts(revision: string) {
   const task = useTask();
   const [accounts, setAccounts] = useState<ManagedAccount[] | null>(null);
   const load = async () => setAccounts(await api<ManagedAccount[]>('/admin/users'));
-  useEffect(() => { void task.run(load); }, []);
+  useEffect(() => {
+    // Keep the notice from the change that caused this reload.
+    if (accounts) load().catch(() => setAccounts(null));
+    else void task.run(load);
+  }, [revision]);
   return { task, accounts, load };
 }
 
-function AccountTable({ user, title, description, action, describe, available, label, onChanged }: {
+function AccountTable({
+  user, title, description, action, describe, available, label, onChanged, revision = '',
+}: {
   user: User; title: string; description: string; action: (account: ManagedAccount) => AccountAction;
   describe: (account: ManagedAccount) => ReactNode;
   available: (account: ManagedAccount) => boolean;
-  label: (account: ManagedAccount) => string; onChanged?: () => void;
+  label: (account: ManagedAccount) => string; onChanged?: () => void; revision?: string;
 }) {
-  const { task, accounts, load } = useAccounts();
+  const { task, accounts, load } = useAccounts(revision);
   const [selected, setSelected] = useState<ManagedAccount | null>(null);
   const [password, setPassword] = useState('');
   const change = selected ? accountChange(action(selected), selected) : null;
@@ -182,8 +189,10 @@ const enabledBadge = (account: ManagedAccount) => (
   </StatusBadge>
 );
 
-export function AccountRecovery({ user, onChanged }: { user: User; onChanged: () => void }) {
-  return <AccountTable user={user} onChanged={onChanged} title="Restore access"
+export function AccountRecovery({ user, revision, onChanged }: {
+  user: User; revision: string; onChanged: () => void;
+}) {
+  return <AccountTable user={user} revision={revision} onChanged={onChanged} title="Restore access"
     description="Enable a disabled account, or set a new password for someone who cannot sign in."
     action={(account) => (account.status === 'disabled' ? 'enable' : 'password')}
     describe={enabledBadge} available={() => true}
