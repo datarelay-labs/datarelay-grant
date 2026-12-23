@@ -495,6 +495,7 @@ tests/acceptance/run.sh <package> <commit> <sha256> /srv/grant-acceptance-1 <che
 tests/acceptance/run.sh <package> <commit> <sha256> /srv/grant-acceptance-2 <checkout-user> /srv/grant-acceptance-1
 ```
 
+`reconciliation.tsv` maps those results to the 31 feature scenarios and 24 features.
 `ledger.tsv` contains one row per scenario. `PASS` there means a scripted check on
 an installed build. It is not acceptance by a person, a real mail provider, Control
 or Stellar Cyber.

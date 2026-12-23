@@ -97,7 +97,7 @@ For each row, derive actual public Web/API/CLI coverage *independently*; don't c
 | GF-020 | Safe configuration export, preview and Draft-only import | System Management Backup & Import → Integrations diagnostics | WEB_API_ONLY_JUSTIFIED; distinct from DB restore |
 | GF-021 | Foundation shared auth/sidebar/administration task presentation | pinned Foundation RC50 + Grant adapters | FOUNDATION_OWNED_COMMON_UI; consumer evidence only |
 | GF-022 | System Management HTTPS, platform password policy, display timezone, network and retention tasks | System Management + Account & Security | MIXED_CURRENT_GRANT: Display timezone is persisted/supported; HTTPS/network are deployment read-only; platform password policy and retention remain unavailable; no fake Manage |
-| GF-023 | Optional Foundation on-prem security Wheel/host enforcement | shared Wheel not installed in Grant | NOT_INSTALLED; separate Grant adapter/owner effect required |
+| GF-023 | Foundation on-prem security Wheel (TOTP) and host enforcement | Wheel used by `grant/auth.py` for sign-in codes; no host enforcement in Grant | WEB_API_ONLY_JUSTIFIED for sign-in codes; host enforcement NOT_IMPLEMENTED, stays with the server operator |
 | GF-024 | Actual user acceptance with independent requester/approver accounts, sessions and mailboxes | Full User E2E | NOT_CLI_AUDIT; cannot infer PASS from this read-only audit |
 
 For each GF row record public discovery, required role, CLI ID or justified Web/API-only designation, UI path, API authority, read/list/preview actions, write/confirm/recovery stages, audit receipt, known unavailable controls and linked scenario ID(s). Every supported Web/API-only feature must have a discoverable user workflow; treating missing CLI as a defect only when a CLI is actually promised.
@@ -147,7 +147,7 @@ Every applicable FCS has a **FIRST_TIME_OPERATOR** observation and a separate **
 | FCS-026 | "Find real external Control/Stellar status" | Confirm mock ledger/fixture is not native Control execution or Stellar ingestion; missing external readback plainly blocked |
 | FCS-027 | "Use help, recover from an invalid operation" | All nine `grant` subcommands/flags, wrong placement, missing flags, help/errors/nonzero exit; no traceback/secrets/internal-only advice |
 | FCS-028 | "Use the product with a restricted identity" | Anonymous, member, approver, admin and integration token visibility vs action matrices; UI controls and API deny in agreement |
-| FCS-029 | "Identify current candidate/version" | Git HEAD, private Foundation lock, deployed Web assets, current SQLite schema v15, CLI/check and docs consistent; stale runtime correlation only |
+| FCS-029 | "Identify current candidate/version" | Git HEAD, private Foundation lock, deployed Web assets, current SQLite schema (`grant/schema_contract.json`), CLI/check and docs consistent; stale runtime correlation only |
 | FCS-030 | "Finish a clean operator shift" | Audit-owned file/process cleanup, retain legitimate installation and durable evidence, final findings/owner routing, zero runtime mutation |
 | FCS-031 | "Configure Grant from a blank administrator perspective, then hand it to a requester" | Discover and validate the canonical setup order: Accounts → Approver groups → Integrations → Notification templates → Draft policy → Test → Activate; then verify Requester sees only the published request type and read-only assigned approval plan, not unrestricted admin routing controls |
 

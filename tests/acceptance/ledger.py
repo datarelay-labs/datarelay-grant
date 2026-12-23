@@ -3,6 +3,11 @@
     python3 tests/acceptance/ledger.py --core core.json --browser EVIDENCE_DIR \
         --load load.json [--previous earlier-core.json] --output ledger.tsv
 
+With --reconciliation FILE it also writes the 31 FCS and 24 GF rows of
+docs/CLI_FEATURE_SCENARIO_RECONCILIATION.md, each taking the worst result of the
+Core rows that exercise it. That is the auditor lane; it says nothing about whether
+a first-time operator finds the way without help.
+
 A row passes only if every observation for it passed, every browser scenario named
 here ran and passed, and nothing in REMAINING is still open. A missing observation
 is NOT_RUN. Counts are calculated from the rows, never written by hand.
@@ -73,6 +78,20 @@ REMAINING = {
     "V-006": "Keyboard only; no screen reader was used.",
     "V-008": "Themes and widths only; no measured touch-target or zoom study.",
 }
+FCS = {
+    1: "L-001 L-002", 2: "L-004 S-022", 3: "L-005", 4: "L-003 L-006", 5: "L-007 L-008",
+    6: "L-009 L-010 S-014", 7: "L-011 S-016", 8: "L-001 S-001", 9: "A-003 U-015", 10: "U-002 U-003",
+    11: "U-004 U-013", 12: "U-005 U-006 U-007 S-003", 13: "U-008 U-009 U-010 U-011", 14: "U-012 S-001",
+    15: "A-006 A-007 A-008", 16: "A-005 E-010", 17: "A-009 A-010", 18: "E-002 E-003 E-004 E-005 E-006 E-007",
+    19: "A-012 S-007", 20: "A-004", 21: "P-005 C-006 S-015", 22: "A-013 S-021", 23: "A-011 S-012",
+    24: "A-014 S-023", 25: "A-015 A-016", 26: None, 27: "L-001 S-024", 28: "S-001 U-014 A-012",
+    29: "L-006 S-018", 30: "P-010 S-022", 31: "A-018 A-012 U-002",
+}
+GF = {
+    1: [1], 2: [2], 3: [3], 4: [4], 5: [5, 6, 7], 6: [9], 7: [10], 8: [11], 9: [8, 12], 10: [14, 16], 11: [13],
+    12: [15], 13: [17], 14: [18], 15: [19, 20, 28], 16: [21], 17: [26], 18: [22], 19: [23], 20: [24], 21: [25],
+    22: [25], 23: [9], 24: None,
+}
 MEASURED = {f"P-{n:03d}" for n in range(1, 11)}
 
 
@@ -134,6 +153,27 @@ def rows(core: dict, browser: dict[str, bool], load: dict, previous: dict | None
                 "EVIDENCE": " | ".join(("" if passed else "FAILED ") + what for what, passed in observed)}
 
 
+def reconciliation(table: list[dict]):
+    """The worst result among the rows that exercise each scenario or feature."""
+    order = ["FAIL", "NOT_RUN", "EXTERNAL_GATE_PENDING", "PARTIAL", "PASS"]
+    core = {row["SCENARIO_ID"]: "PASS" if row["FINAL_RESULT"].startswith("MEASURED") else row["FINAL_RESULT"]
+            for row in table}
+
+    def worst(states):
+        return min(states, key=order.index)
+
+    results = {}
+    for number, names in FCS.items():
+        results[number] = worst(core[name] for name in names.split()) if names else "EXTERNAL_GATE_PENDING"
+        yield {"ID": f"FCS-{number:03d}", "AUDITOR_RESULT": results[number],
+               "EVIDENCE": names or "Needs the real Control or Stellar Cyber product (X-001 to X-011)."}
+    for number, scenarios in GF.items():
+        yield {"ID": f"GF-{number:03d}",
+               "AUDITOR_RESULT": worst(results[n] for n in scenarios) if scenarios else "NOT_RUN",
+               "EVIDENCE": " ".join(f"FCS-{n:03d}" for n in scenarios or [])
+               or "Needs independent people with their own mailboxes."}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--core", type=Path, required=True)
@@ -141,18 +181,23 @@ def main() -> None:
     parser.add_argument("--load", type=Path, required=True)
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--reconciliation", type=Path)
     args = parser.parse_args()
     core, load = json.loads(args.core.read_text()), json.loads(args.load.read_text())
     browser = browser_results(args.browser)
     previous = json.loads(args.previous.read_text()) if args.previous else None
     table = list(rows(core, browser, load, previous))
-    with args.output.open("w", newline="") as output:
-        writer = csv.DictWriter(output, list(table[0]), delimiter="\t")
-        writer.writeheader()
-        writer.writerows(table)
+    reconciled = list(reconciliation(table))
+    for path, lines in ((args.output, table), (args.reconciliation, reconciled)):
+        if path:
+            with path.open("w", newline="") as output:
+                writer = csv.DictWriter(output, list(lines[0]), delimiter="\t")
+                writer.writeheader()
+                writer.writerows(lines)
     counts = Counter(row["FINAL_RESULT"] for row in table)
     print(json.dumps({
         "source_head": core["source_head"], "scenarios": len(table), "results": dict(counts),
+        "reconciliation": dict(Counter(row["AUDITOR_RESULT"] for row in reconciled)),
         "browser": f"{sum(browser.values())}/{len(browser)}",
         "core_observations": core["observations"]}))
     raise SystemExit(bool(counts["FAIL"] or core["failed"] or core["broken_parts"]))

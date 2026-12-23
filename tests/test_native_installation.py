@@ -122,12 +122,14 @@ def packages(tmp_path_factory):
 def site(tmp_path, packages):
     installed = Site(tmp_path)
     first = packages.build()
-    installed.ok("--service", "process", "install", *first, "--origin", installed.origin, "--dev")
+    told = installed.ok(
+        "--service", "process", "install", *first, "--origin", installed.origin, "--dev")
     current = installed.prefix / "current"
     subprocess.run(
         [current / ".venv/bin/python", "-c", ACCOUNT, installed.state / "grant.json"],
         cwd=current, check=True)
-    installed.ok("start")
+    # The start command that the installer prints must work exactly as printed.
+    subprocess.run([sys.executable, *told.splitlines()[-1].split()], check=True)
     yield installed
     installed.ctl("stop")
 

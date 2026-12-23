@@ -8,6 +8,8 @@ installation, privileged host, production data or external effect is involved.
 import os
 import sqlite3
 import stat
+import subprocess
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -30,7 +32,27 @@ def private(path: Path) -> bool:
 
 
 def assert_no_temporary_recovery_paths(path: Path) -> None:
-    assert not list(path.glob(".grant-private-*.sqlite"))
+    assert not list(path.glob(".grant-private-*"))
+
+
+def test_a_backup_that_runs_out_of_space_leaves_no_private_pages(env, tmp_path):
+    with env.db.transaction() as connection:
+        connection.execute("CREATE TABLE filler(x)")
+        connection.execute("INSERT INTO filler VALUES(zeroblob(3000000))")
+    target = tmp_path / "small"
+    target.mkdir(mode=0o700)
+    code = (
+        "import resource, sqlite3, sys; from pathlib import Path; from grant.db import Database\n"
+        "database = Database(Path(sys.argv[1]))\n"
+        "resource.setrlimit(resource.RLIMIT_FSIZE, (131072, 131072))\n"
+        "try: database.backup(Path(sys.argv[2]))\n"
+        "except sqlite3.OperationalError: sys.exit(7)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(env.db.path), str(target / "backup.sqlite")],
+        cwd=Path(__file__).parents[1], capture_output=True, text=True, check=False)
+    assert result.returncode == 7, result.stderr
+    assert not list(target.iterdir())
 
 
 def test_backup_and_restore_create_owner_private_file_before_sqlite_writes(

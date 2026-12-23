@@ -25,5 +25,6 @@ evidence="$(sed -n 's/^BROWSER_NATIVE_FULL_PASS=.* evidence=//p' "$work/browser/
 tail -n 1 "$work/browser/browser.log" | cut -c1-300
 [ -n "$evidence" ] || { echo "ACCEPTANCE_INCOMPLETE: browser scenarios did not all pass"; exit 1; }
 "$tools" "$ROOT/tests/acceptance/ledger.py" --core "$work/core.json" --load "$work/load/load.json" \
-  --browser "$evidence" ${earlier:+--previous "$earlier/core.json"} --output "$work/ledger.tsv" || status=1
+  --browser "$evidence" ${earlier:+--previous "$earlier/core.json"} --output "$work/ledger.tsv" \
+  --reconciliation "$work/reconciliation.tsv" || status=1
 exit $status

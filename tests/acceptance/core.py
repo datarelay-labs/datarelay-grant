@@ -73,7 +73,7 @@ def together(*tasks) -> list:
 
 class World:
     def __init__(self, args: argparse.Namespace):
-        self.args, self.work = args, args.work.absolute()
+        self.args, self.work, self.began = args, args.work.absolute(), int(time.time())
         self.work.mkdir(mode=0o755)
         self.authority, certificate = private_authority(self.work)
         self.mail, self.receiver = MailServer(certificate), Receiver(certificate)
@@ -976,7 +976,7 @@ def recovery(story: Story) -> None:
         try:
             full = world.run("backup", "--output", small / "backup.sqlite")
             check("S-013", "on a full disk the backup is refused and leaves nothing behind",
-                  full.returncode and "BACKUP_REFUSED" in full.stderr and "Traceback" not in full.stderr
+                  full.returncode and "BACKUP_REFUSED: Not enough free disk space" in full.stderr
                   and not list(small.iterdir()))
         finally:
             subprocess.run(["umount", str(small)], check=True)
@@ -1057,8 +1057,9 @@ def finish(story: Story) -> None:
           and s.decide(s.approver, s.request(), "APPROVED").json()["state"] == "APPROVED")
     check("P-007 A-013", "every decision has exactly one audit entry",
           world.count("request_decisions") <= world.count("audit", "action='request.decision_recorded'"))
+    # Only what this run logged: an earlier installation on this host is not its business.
     log = ((world.state / "serve.log").read_text() if not world.system else subprocess.run(
-        ["journalctl", "-u", "datarelay-grant", "--since", "-2h", "-o", "cat"],
+        ["journalctl", "-u", "datarelay-grant", "--since", f"@{world.began}", "-o", "cat"],
         capture_output=True, text=True, check=False).stdout)
     check("S-013 S-022", "the service log has no traceback, password or credential",
           "Traceback" not in log and not any(value in log for value in (

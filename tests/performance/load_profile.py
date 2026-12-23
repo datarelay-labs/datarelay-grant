@@ -146,7 +146,7 @@ class Metrics:
     def summary(self) -> dict:
         out = {}
         for name, values in sorted(self.samples.items()):
-            cuts = statistics.quantiles(values, n=100) if len(values) > 1 else values * 99
+            cuts = statistics.quantiles(values, n=100, method="inclusive") if len(values) > 1 else values * 99
             codes = self.codes[name]
             failed = sum(count for code, count in codes.items() if code >= 500 or code in (0, 429))
             out[name] = {

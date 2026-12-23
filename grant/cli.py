@@ -1,6 +1,7 @@
 """Local installation lifecycle. No production or remote-system administration."""
 
 import argparse
+import errno
 import getpass
 import json
 import os
@@ -26,6 +27,9 @@ def refuse_storage(operation: str, error: Exception) -> None:
     reason = (
         str(error)
         if isinstance(error, (ValueError, RuntimeError))
+        else "Not enough free disk space"
+        if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL
+        or getattr(error, "errno", None) == errno.ENOSPC
         else "Invalid or inaccessible protected SQLite storage"
     )
     raise SystemExit(f"{operation}_REFUSED: {reason}") from None

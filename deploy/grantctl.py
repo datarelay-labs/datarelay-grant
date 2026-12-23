@@ -34,6 +34,7 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 UNIT = "datarelay-grant.service"
 ACCOUNT = "datarelay-grant"
+PREFIX, STATE = Path("/opt/datarelay-grant"), Path("/var/lib/datarelay-grant")
 
 
 class Refused(SystemExit):
@@ -290,12 +291,15 @@ WantedBy={'multi-user' if system else 'default'}.target
         self.activate(release)
         self.install_service()
         self.remember(current=release.name, previous=None, backup=None, service=self.service)
-        say(f"Installed {release.name}. The service is enabled but not started.")
+        say(f"Installed {release.name}. The service is not started yet.")
         say("Create the first administrator, then start it:")
         prefix = f"sudo -u {ACCOUNT} " if self.service == "systemd" else ""
         say(f"  cd {self.current} && {prefix}.venv/bin/python -m grant.cli --config {self.config} "
             "user-add --username NAME --email ADDRESS --role admin")
-        say(f"  {Path(__file__).name} start")
+        places = "".join(
+            f"--{name} {value} " for name, value, default in (
+                ("prefix", self.prefix, PREFIX), ("state", self.state, STATE)) if value != default)
+        say(f"  {Path(__file__).absolute()} {places}start")
 
     def upgrade(self, args: argparse.Namespace) -> None:
         self.history()
@@ -402,8 +406,8 @@ WantedBy={'multi-user' if system else 'default'}.target
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--prefix", type=Path, default=Path("/opt/datarelay-grant"))
-    parser.add_argument("--state", type=Path, default=Path("/var/lib/datarelay-grant"))
+    parser.add_argument("--prefix", type=Path, default=PREFIX)
+    parser.add_argument("--state", type=Path, default=STATE)
     parser.add_argument(
         "--service", choices=["systemd", "systemd-user", "process"],
         help="systemd: system service (default); process: plain background process for evaluation")

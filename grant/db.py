@@ -71,7 +71,9 @@ def _private_sqlite_output(destination: Path) -> Iterator[Path]:
             os.fsync(completed.fileno())
         os.link(staged, destination)
     finally:
-        staged.unlink(missing_ok=True)
+        # SQLite leaves its journal behind when the disk is full; it holds private pages.
+        for suffix in ("", "-journal", "-wal", "-shm"):
+            Path(filename + suffix).unlink(missing_ok=True)
 
 
 SCHEMA = """
