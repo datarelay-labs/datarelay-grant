@@ -6,7 +6,6 @@ import json
 import os
 import sqlite3
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
 
@@ -65,6 +64,9 @@ def main():
     )
     init.add_argument("--origin", default="http://127.0.0.1:8794")
     init.add_argument("--dev", action="store_true")
+    init.add_argument(
+        "--listen-port", type=int, default=0,
+        help="Loopback port when it must differ from the port in --origin")
     user = sub.add_parser(
         "user-add",
         help="Create a local user account",
@@ -80,7 +82,7 @@ def main():
         "serve",
         help="Serve Grant on the configured loopback port",
         description=(
-            "Serve Grant on 127.0.0.1 using the configured origin port. "
+            "Serve Grant on 127.0.0.1 using listen_port, or the configured origin port. "
             "TLS/reverse-proxy exposure is deployment-operator owned."
         ),
     )
@@ -159,6 +161,7 @@ def main():
             "public_url": args.origin,
             "dev_mode": args.dev,
             "callback_urls": [],
+            **({"listen_port": args.listen_port} if args.listen_port else {}),
         }
         try:
             Settings(**{**data, "database": Path(data["database"])})
@@ -259,12 +262,11 @@ def main():
 
         from .app import create_app
 
-        parsed = urlsplit(settings.origin)
         # Always loopback; an explicitly configured TLS reverse proxy is separate.
         uvicorn.run(
             create_app(settings),
             host="127.0.0.1",
-            port=parsed.port or 8794,
+            port=settings.loopback_port,
             access_log=False,
             proxy_headers=False,
         )

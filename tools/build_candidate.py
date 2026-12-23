@@ -8,7 +8,10 @@ import hashlib
 import io
 import json
 import subprocess
+import sys
+import sysconfig
 import tarfile
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,8 +34,40 @@ def _same_clean_head(head: str, tree: str) -> bool:
     )
 
 
+def bundled_wheels() -> dict[str, bytes]:
+    """Collect every locked runtime dependency for an install without network access.
+
+    Wheels fit the Python version and platform of this build only. The generated
+    requirements bind each one to its exact hash.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        wanted, wheels = Path(scratch) / "locked.txt", Path(scratch) / "wheels"
+        subprocess.run(
+            ["uv", "export", "--frozen", "--quiet", "--no-dev", "--no-emit-project",
+             "--output-file", str(wanted)], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([sys.executable, "-m", "venv", f"{scratch}/venv"], check=True)
+        subprocess.run(
+            [f"{scratch}/venv/bin/python", "-m", "pip", "download", "--quiet", "--no-deps",
+             "--only-binary=:all:", "--dest", str(wheels), "-r", str(wanted)],
+            cwd=ROOT, check=True)
+        found = {path.name: path.read_bytes() for path in sorted(wheels.glob("*.whl"))}
+    if not found:
+        raise SystemExit("No locked runtime dependency was collected")
+    lines = []
+    for name, data in found.items():
+        project, version = name.split("-")[:2]
+        lines.append(f"{project.replace('_', '-')}=={version} --hash=sha256:{sha256(data)}\n")
+    return {
+        **{f"wheels/{name}": data for name, data in found.items()},
+        "wheels/requirements.txt": "".join(lines).encode(),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--wheels", action="store_true",
+        help="bundle locked runtime dependencies so deploy/grantctl.py can install offline")
     parser.add_argument("--output", type=Path, default=ROOT / ".dev/artifacts")
     args = parser.parse_args()
     if git("status", "--porcelain", "--untracked-files=normal"):
@@ -74,6 +109,8 @@ def main() -> None:
         else:
             modes[name] = 0o755 if path.stat().st_mode & 0o111 else 0o644
         entries[name] = data
+    if args.wheels:
+        entries.update(bundled_wheels())
     if not _same_clean_head(head, tree):
         raise SystemExit("Source changed during candidate packaging")
     foundation = json.loads((ROOT / "web/foundation.lock.json").read_text())
@@ -83,6 +120,9 @@ def main() -> None:
         "source_tree": tree,
         "foundation_commit": foundation["commit"],
         "source_state": "clean",
+        "dependencies": (
+            f"bundled for Python {sys.version_info[0]}.{sys.version_info[1]} "
+            f"{sysconfig.get_platform()}" if args.wheels else "not bundled"),
         "publication": "NOT_PUBLISHED",
         "release_readiness": "NOT_ASSERTED",
         "files": {name: sha256(data) for name, data in sorted(entries.items())},

@@ -3,6 +3,7 @@ import { Alert, Button, Card, TextField } from '@datarelay-labs/foundation';
 import { api, errorText } from './api';
 import {registerGrantNavigationBlocker,type GrantNavigationIntent} from './grant_navigation';
 import { RequestAdminControls } from './request_admin';
+import { DecisionLinkReissue } from './decision_link_reissue';
 export { RequestList } from './request_inbox';
 export type { Filters } from './request_inbox';
 import { RequestCollaboration } from './collaboration';
@@ -525,6 +526,7 @@ export function RequestDetail({ id, user, navigate }: { id: string; user: User; 
  <RequestCollaboration row={row} user={user} onRecorded={(updated) => {
    if (acceptCurrentRequestMutation(readGate.current, id, updated, setRow)) setReviewed(null);
  }} />
+ {user.role === 'admin' && actionable && <DecisionLinkReissue row={row} />}
  {user.role === 'admin' && actionable && <RequestAdminControls
    row={row} onReload={async () => { await load(); }}
    onRecorded={(updated) => {

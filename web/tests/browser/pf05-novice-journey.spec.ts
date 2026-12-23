@@ -165,7 +165,10 @@ test('PF05 accounts must not claim an empty roster before their initial GET fini
     await expect(page.getByText('No accounts are available from the product adapter.', { exact: true }))
       .toHaveCount(0);
     releaseFetch();
-    await expect(page.getByText('admin@example.invalid', { exact: false })).toBeVisible();
+    // The address is listed once in the account roster and once in account recovery.
+    await expect(page.getByRole('list', { name: 'Accounts' }).getByText('admin@example.invalid'))
+      .toBeVisible();
+    await expect(page.getByRole('cell', { name: 'admin admin@example.invalid' })).toBeVisible();
     await capture(page, '21-admin-account-list-loaded');
   } finally {
     releaseFetch();

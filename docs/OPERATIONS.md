@@ -19,8 +19,8 @@ bash scripts/checks.sh web
 Setup isolates uv 0.12.18 and, when needed, Node 24.21.0 under ignored `.dev/`.
 Foundation is built from the commit and package hashes in `web/foundation.lock.json`.
 There is no registry publication or modification to the Foundation source repository.
-A disconnected installation requires separately prepared dependency caches; this
-candidate does not claim a complete offline installer.
+This section is for development. To install a package without internet access, use
+the [install guide](INSTALL_GUIDE.md).
 
 ## Initialize local state
 
@@ -416,6 +416,10 @@ toolchain defect, not permission to waive this gate.
 
 ## Candidate, upgrade and rollback
 
+Installing, upgrading and rolling back a packaged version is described in the
+[install guide](INSTALL_GUIDE.md). The rest of this section covers building and
+checking a candidate by hand.
+
 After committing a clean reviewed candidate, run `python3 tools/build_candidate.py`.
 It produces a local source+compiled-web archive with source HEAD, Foundation pin,
 per-file SHA256 manifest and archive SHA256. It neither publishes nor declares GA.
@@ -579,10 +583,12 @@ The mapped `Grant checks` workflow separates public API/static checks from Found
 web checks. The latter requires a repository Actions secret `FOUNDATION_READ_TOKEN`
 with Contents: read on `datarelay-labs/datarelay-product-foundation` only. It needs no
 write, administration or organization-secret permissions. A missing secret fails
-explicitly as `FOUNDATION_CI_READ_ACCESS_REQUIRED`; do not bypass that result or copy
+explicitly as `FOUNDATION_CI_READ_ACCESS_REQUIRED`, an expired or revoked one as
+`FOUNDATION_CI_READ_ACCESS_REJECTED`; do not bypass that result or copy
 private SDK packages into the public repository. Existing host credentials are never
 exported into Actions automatically. Provisioning this narrowly scoped secret requires
-the owner's credential/permission approval. No such secret has been created here.
+the owner's credential/permission approval. The secret created on 2026-10-13
+worked until 2026-10-24 and has been rejected since 2026-11-21.
 
 The checkout action uses the credential only to retrieve the exact pinned Foundation
 commit with `persist-credentials: false`. Source staging then revalidates all package

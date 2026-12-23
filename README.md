@@ -60,7 +60,11 @@ There are no default credentials. Keep private installation state outside Git.
 | [ROADMAP.md](ROADMAP.md) | Grant 1.0 workstreams, sequencing and release exit criteria |
 | [Architecture](docs/ARCHITECTURE.md) | State, security, transport and Foundation boundaries |
 | [Integration](docs/INTEGRATION.md) | API, webhook, execution contract and Stellar setup prerequisites |
-| [Operations](docs/OPERATIONS.md) | Build, install, diagnostics, recovery and upgrade/rollback |
+| [Install guide](docs/INSTALL_GUIDE.md) | Native installation, upgrade, rollback, backup and removal |
+| [Administrator manual](docs/ADMIN_GUIDE.md) | Setup and daily administration in the web console |
+| [User guide](docs/USER_GUIDE.md) | Requesting and approving |
+| [API reference](docs/API_REFERENCE.md) | Requests, execution commitment, results and events for connected systems |
+| [Operations](docs/OPERATIONS.md) | Operator detail: diagnostics, recovery and database verification |
 | [User scenarios](docs/USER_SCENARIOS.md) | Actual browser and external acceptance criteria |
 | [Status](docs/STATUS.md) | Verified scope and still-missing external evidence |
 

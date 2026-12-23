@@ -32,5 +32,5 @@ operations:
   health_command: 'uv run --frozen grant check'
   backup_command: 'uv run --frozen grant backup --output <new-private-backup-path>'
   restore_test_command: 'uv run --frozen pytest tests/test_delivery_recovery.py'
-  upgrade_command: ''
-  rollback_command: ''
+  upgrade_command: 'python3 deploy/grantctl.py upgrade --archive <package> --head <recorded-head> --sha256 <recorded-sha256>'
+  rollback_command: 'python3 deploy/grantctl.py rollback'

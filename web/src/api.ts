@@ -30,6 +30,8 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
  ACCOUNT_NOT_FOUND: 'This account no longer exists. Refresh the list.',
  ACCOUNT_STALE: 'Another administrator changed this account. Refresh the list and review it again.',
  APPROVER_CREDENTIAL_RESET: 'An administrator reset this account after the request was submitted, so it cannot decide this request. Ask an administrator to reassign it, or ask the requester to submit it again.',
+ DECISION_REISSUE_AMBIGUOUS_SEAT: 'This person stands in for more than one approver, so a single new mail cannot be sent. Choose one of the assigned approvers.',
+ DECISION_REISSUE_NOT_AVAILABLE: 'No decision mail can be sent to this person for this request. Choose someone who can still decide it, and check that the request is waiting and that no question or change is open.',
  INVALID_PASSWORD: 'The password does not meet the requirements. Nothing was changed.',
  MANAGEMENT_ACCESS_STALE: 'Another administrator changed the allowed networks. Reload this page and review them again.',
  MANAGEMENT_ADDRESS_UNVERIFIED: 'Grant cannot verify client addresses in this installation, so the restriction was not turned on.',

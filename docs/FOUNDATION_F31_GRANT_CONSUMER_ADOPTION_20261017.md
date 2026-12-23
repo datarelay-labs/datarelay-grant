@@ -11,7 +11,9 @@ from package custody, a source clone, a CSS import, or fixture Playwright.
 - Original private bundle SHA-256: f74420022190fb536af138259529cb53a50bd78482a74c7779fd0109e5e078ea.
 - Original unpublished F31 private handoff, 2 npm archives + 1 Python wheel, retained without
   source/style rewrite in .foundation/packs. Exact compiled Control web reference files
-  retained under .foundation/control-f31-reference.
+  were retained under .foundation/control-f31-reference until 2026-12-23. They and
+  the superseded pf5b.2, pf8.x and 917df932 npm archives were then removed from the
+  branch because nothing referenced them and this repository is public.
 - Immutable consumer hashes: web/foundation-f31.lock.json.
 - Deterministic no-network validation: python3 tools/verify_foundation_f31.py.
 - Python Wheel was installed and the Foundation MFA/TOTP/replay/ACL/Roles/Sessions/Users

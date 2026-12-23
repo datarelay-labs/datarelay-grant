@@ -42,7 +42,7 @@ Discover directly from the actual candidate root `uv run --frozen grant --help` 
 | CLI-ID | Public command family / accepted flags | Contract and role | Live audit action |
 | --- | --- | --- | --- |
 | CLI-00 | `grant [-h] [--config CONFIG] <command>` | Local installation command discovery; default config `.dev/config.json`; no remote CLI implied | Run `--help`, inspect flag scopes |
-| CLI-01 | `init [--origin ORIGIN] [--dev]` | NEW private config with key; owner/operator, no users created and no existing-file overwrite | `--help` only; isolated init covered in Full E2E |
+| CLI-01 | `init [--origin ORIGIN] [--dev] [--listen-port PORT]` | NEW private config with key; owner/operator, no users created and no existing-file overwrite | `--help` only; isolated init covered in Full E2E |
 | CLI-02 | `user-add --username --email [--role admin|member]` | Local interactive secret handling; persists first user; no default account | `--help` only; never harvest fixture credentials |
 | CLI-03 | `serve` | Existing installation ASGI listener bound to 127.0.0.1; TLS deployment proxy is separate | `--help`/source only; don't start an extra server |
 | CLI-04 | `check` | Read-only existing DB/schema/recovery-pause/SMTP inspection; missing/old DB must fail closed | Existing authorized runtime read only if safe |
@@ -145,7 +145,7 @@ Every applicable FCS has a **FIRST_TIME_OPERATOR** observation and a separate **
 | FCS-024 | "Export/import configuration" | System Management Backup & Import → `/integrations?view=diagnostics`; exact-query parser, schema v1 metadata dry-run vs v2 Draft-only import, no DB restore |
 | FCS-025 | "Manage supported system settings" | Nine Control-reference task labels vs Grant real permissions; Display timezone has Grant-native authenticated user/default persistence while HTTPS/network stay deployment-read-only and platform password policy/retention remain unavailable; Foundation-owned visual issues routed upstream |
 | FCS-026 | "Find real external Control/Stellar status" | Confirm mock ledger/fixture is not native Control execution or Stellar ingestion; missing external readback plainly blocked |
-| FCS-027 | "Use help, recover from an invalid operation" | All seven `grant` subcommands/flags, wrong placement, missing flags, help/errors/nonzero exit; no traceback/secrets/internal-only advice |
+| FCS-027 | "Use help, recover from an invalid operation" | All nine `grant` subcommands/flags, wrong placement, missing flags, help/errors/nonzero exit; no traceback/secrets/internal-only advice |
 | FCS-028 | "Use the product with a restricted identity" | Anonymous, member, approver, admin and integration token visibility vs action matrices; UI controls and API deny in agreement |
 | FCS-029 | "Identify current candidate/version" | Git HEAD, private Foundation lock, deployed Web assets, current SQLite schema v15, CLI/check and docs consistent; stale runtime correlation only |
 | FCS-030 | "Finish a clean operator shift" | Audit-owned file/process cleanup, retain legitimate installation and durable evidence, final findings/owner routing, zero runtime mutation |
@@ -212,7 +212,7 @@ Minimum schemas (TSV must be escaped/encoded, not ambiguous pasted multiline):
 
 Compute counts *from ledger rows* rather than writing an independent manual PASS: `PUBLIC_CLI_SUBCOMMANDS=7`, `PUBLIC_CLI_SUBCOMMANDS_DISCOVERED`, `CLI_GLOBAL_AND_SUBCOMMAND_FLAGS_COVERED`, `SUPPORTED_FEATURES_WITH_DISPOSITION`, `UNJUSTIFIED_CLI_GAPS`, `UNJUSTIFIED_WEB_ONLY_GAPS`, `UNAVAILABLE_MISREPRESENTED_AS_SUPPORTED`, `FCS_APPLICABLE`/`PASS`/`FAIL`/`BLOCKED`, `FIRST_TIME_OPERATOR_FEATURE_COVERAGE`, `FIRST_TIME_OPERATOR_FCS_COVERAGE`, `AUDITOR_KNOWLEDGE_LEAK_COUNT`, `DOC_COMMAND_DRIFT`, `ROLE_SCOPE_DRIFT`, `WORKFLOW_DEAD_ENDS`, `EVIDENCE_SUMMARY_MISMATCH_COUNT`, `RUNTIME_MUTATION_ATTEMPT_COUNT` and `CLEANUP_RESIDUE_COUNT`.
 
-All 31 FCS IDs and all 24 GF feature IDs must appear exactly once in their own canonical ledger; FCS rows may reference multiple GF IDs. All seven CLI subcommands and every *current* supported public option must appear. This audit tests Grant's actual public CLI/Web/API surfaces and first-time operator discoverability only.
+All 31 FCS IDs and all 24 GF feature IDs must appear exactly once in their own canonical ledger; FCS rows may reference multiple GF IDs. All nine CLI subcommands and every *current* supported public option must appear. This audit tests Grant's actual public CLI/Web/API surfaces and first-time operator discoverability only.
 
 Never retain passwords, PIN/OTP/TOTP values, cookies, auth headers, full emailed capability URLs, API keys, private config/key, token issuance output, actual encrypted DB, private backup content, screenshots of secrets or plaintext mail. Save redacted source identities, request IDs and SHA256 of eligible nonsecret artifacts only.
 
