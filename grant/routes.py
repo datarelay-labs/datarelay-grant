@@ -6,6 +6,7 @@ from fastapi import Request
 
 from .auth import Principal
 from .errors import GrantError
+from .management_access import client_address, require_permitted
 
 
 def register(app):
@@ -21,6 +22,9 @@ def register(app):
         if not cookie:
             raise GrantError("AUTHENTICATION_REQUIRED", 401)
         principal = auth.session(cookie, allow_pending=allow_pending)
+        require_permitted(
+            app.state.db, principal, client_address(request, app.state.settings)
+        )
         if request.method not in ("GET", "HEAD", "OPTIONS") and not hmac.compare_digest(
             auth.csrf(cookie), request.headers.get("x-csrf-token", "")
         ):

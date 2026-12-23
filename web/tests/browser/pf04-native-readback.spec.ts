@@ -49,7 +49,7 @@ test('PF-04 administrator sees true ingress and recovery absence without any hos
     await expect(detail.getByText('Management ingress evidence', { exact: true })).toBeVisible();
     await expect(detail.getByText('Host SSH enforcement', { exact: true })).toBeVisible();
     await expect(detail.getByText('Not verified', { exact: true })).toBeVisible();
-    await expect(detail.getByText('Web management CIDR allowlist', { exact: true })).toBeVisible();
+    await expect(detail.getByText('Administrator networks', { exact: true })).toBeVisible();
     await expect(detail.getByText('Not authorized', { exact: true })).toBeVisible();
     await expect(detail.getByText('Configured network surface', { exact: true })).toBeVisible();
 

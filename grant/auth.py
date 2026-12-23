@@ -152,7 +152,7 @@ class Auth:
             raise GrantError("ACCOUNT_EXISTS", 409) from exc
         return {"id": user_id, "username": username, "email": email, "role": role}
 
-    def login(self, username: str, password: str, peer: str) -> tuple[str, bool]:
+    def login(self, username: str, password: str, address: object = None) -> tuple[str, bool]:
         # In supported HTTPS deployments the direct peer is the loopback reverse proxy,
         # not a trustworthy browser identity. Keep brute-force protection per account
         # and use only a short, coarse installation-wide breaker for Argon2 load.
@@ -167,30 +167,41 @@ class Auth:
             raise GrantError("INVALID_CREDENTIALS", 401)
         token, now = secrets.token_urlsafe(32), time.time()
         pending = bool(row["totp_secret"])
+        denied = False
         with self.db.transaction() as conn:
             # A concurrent password/disable operation invalidates this login.
             current = conn.execute(
-                "SELECT enabled,password_hash,totp_secret FROM users WHERE id=?", (row["id"],)
+                "SELECT enabled,role,password_hash,totp_secret FROM users WHERE id=?",
+                (row["id"],),
             ).fetchone()
             if not current["enabled"] or current["password_hash"] != row["password_hash"]:
                 raise GrantError("INVALID_CREDENTIALS", 401)
             pending = bool(current["totp_secret"])  # Recheck MFA under the write lock.
             conn.execute("DELETE FROM sessions WHERE expires_at<?", (now,))
-            conn.execute(
-                "INSERT INTO sessions VALUES(?,?,?,?,?,?,?)",
-                (
-                    digest(token),
-                    uid(),
-                    row["id"],
-                    now,
-                    now + (300 if pending else self.settings.session_seconds),
-                    now,
-                    int(pending),
-                ),
-            )
-            audit(
-                conn, None, row["id"], "session.password_verified" if pending else "session.created"
-            )
+            from .management_access import permits
+
+            denied = not permits(conn, current["role"], address)
+            if denied:
+                audit(conn, None, row["id"], "session.network_denied")
+            else:
+                conn.execute(
+                    "INSERT INTO sessions VALUES(?,?,?,?,?,?,?)",
+                    (
+                        digest(token),
+                        uid(),
+                        row["id"],
+                        now,
+                        now + (300 if pending else self.settings.session_seconds),
+                        now,
+                        int(pending),
+                    ),
+                )
+                audit(
+                    conn, None, row["id"],
+                    "session.password_verified" if pending else "session.created",
+                )
+        if denied:
+            raise GrantError("MANAGEMENT_NETWORK_DENIED", 403)
         return token, pending
 
     def csrf(self, session_token: str) -> str:

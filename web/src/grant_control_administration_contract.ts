@@ -10,7 +10,8 @@ import type { User } from './types';
 
 export type GrantAdminDetail =
   | 'https' | 'accounts' | 'audit' | 'mail'
-  | 'network' | 'timezone' | 'lifecycle' | 'health';
+  | 'network' | 'timezone' | 'lifecycle' | 'health'
+  | 'access' | 'mfa' | 'roles' | 'sessions';
 
 export type GrantAdministrationSelection =
   | { kind: 'detail'; detail: GrantAdminDetail }
@@ -22,7 +23,7 @@ type Binding = {
   destination: GrantAdministrationSelection;
 };
 
-/** No ACL, role editor, platform sessions, native host changes or SMTP setup. */
+/** No native host changes, retention, database restore or SMTP setup. */
 const GRANT_TASKS: Readonly<Record<string, Binding>> = Object.freeze({
   'core.https': {
     target: 'grant.deployment.https', access: 'view',
@@ -56,6 +57,22 @@ const GRANT_TASKS: Readonly<Record<string, Binding>> = Object.freeze({
     target: 'grant.health', access: 'view',
     destination: { kind: 'detail', detail: 'health' },
   },
+  'core.acl': {
+    target: 'grant.management-access', access: 'manage',
+    destination: { kind: 'detail', detail: 'access' },
+  },
+  'core.mfa': {
+    target: 'grant.mfa', access: 'manage',
+    destination: { kind: 'detail', detail: 'mfa' },
+  },
+  'core.rbac': {
+    target: 'grant.roles', access: 'manage',
+    destination: { kind: 'detail', detail: 'roles' },
+  },
+  'core.sessions': {
+    target: 'grant.sessions', access: 'manage',
+    destination: { kind: 'detail', detail: 'sessions' },
+  },
   'grant.smtp.test': {
     target: 'grant.smtp.test', access: 'manage',
     destination: { kind: 'detail', detail: 'mail' },
@@ -70,10 +87,10 @@ const CONTROL_TO_GRANT_TASK: Readonly<Record<string, string | null>> = Object.fr
   'admin-hub-https': 'core.https',
   'admin-hub-user-management': 'core.users',
   'admin-hub-password-management': 'core.password',
-  'admin-hub-mfa': null,
-  'admin-hub-acl': null,
-  'admin-hub-roles': null,
-  'admin-hub-sessions': null,
+  'admin-hub-mfa': 'core.mfa',
+  'admin-hub-acl': 'core.acl',
+  'admin-hub-roles': 'core.rbac',
+  'admin-hub-sessions': 'core.sessions',
   'admin-hub-display-timezone': 'core.timezone',
   'admin-hub-network': 'core.network',
   'admin-hub-retention': null,

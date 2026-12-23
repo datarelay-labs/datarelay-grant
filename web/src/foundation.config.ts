@@ -183,6 +183,8 @@ export function productConfig(user: User) {
       'display.timezone.manage': admin ? 'supported' : 'unavailable',
       'users.read': admin ? 'read_only' : 'unavailable',
       'users.manage': admin ? 'supported' : 'unavailable',
+      'sessions.manage': admin ? 'supported' : 'unavailable',
+      'management.access.manage': admin ? 'supported' : 'unavailable',
       'audit.read': admin ? 'read_only' : 'unavailable',
       'identity.password.change': 'supported',
       'identity.mfa.totp': 'supported',

@@ -37,7 +37,7 @@ A feature intentionally operated through Web/API **does not require a fabricated
 
 ## 3. Public CLI command inventory — zero invented commands
 
-Discover directly from the actual candidate root `uv run --frozen grant --help` and individual `--help`. The currently implemented argparse interface (`grant/cli.py`) has **exactly seven subcommands**:
+Discover directly from the actual candidate root `uv run --frozen grant --help` and individual `--help`. The currently implemented argparse interface (`grant/cli.py`) has **exactly nine subcommands**:
 
 | CLI-ID | Public command family / accepted flags | Contract and role | Live audit action |
 | --- | --- | --- | --- |
@@ -49,8 +49,10 @@ Discover directly from the actual candidate root `uv run --frozen grant --help` 
 | CLI-05 | `backup --output NEW_PATH` | SQLite-consistent private new-path artifact; preserve key separately; no implicit upgrade | `--help` and isolated negative tests only |
 | CLI-06 | `restore --input EXISTING_BACKUP --output NEW_DB` | NEW SQLite destination, sessions clear, delivery/consume paused, no overwrite | `--help` and isolated tests only |
 | CLI-07 | `recovery-resume [--acknowledge-external-reconciliation]` | Explicit post-restore reconciliation acknowledgement; may invalidate open grants | `--help` and isolated evidence only |
+| CLI-08 | `account-recover --username NAME [--reset-password] [--reset-mfa]` | Local break-glass for one existing account; ends its sessions; never enables, promotes or creates | `--help` and isolated evidence only |
+| CLI-09 | `management-access-clear` | Local break-glass that removes the administrator network restriction only | `--help` and isolated evidence only |
 
-CLI-00 is a global entry rather than an eighth subcommand. Audit **7/7 subcommand discoverability**, every listed public option and negative parser/exit-path variant. Do not silently assume Grant exposes DRLink's `show/set/unset/test` grammar or direct human-approval decisions through this local installation CLI.
+CLI-00 is a global entry rather than a subcommand. Audit **9/9 subcommand discoverability**, every listed public option and negative parser/exit-path variant. Do not silently assume Grant exposes DRLink's `show/set/unset/test` grammar or direct human-approval decisions through this local installation CLI.
 
 Read-only example discovery:
 

@@ -90,11 +90,15 @@ describe('Grant read-only M5 Foundation operational evidence', () => {
   it('PF-04 network does not mistake the service URL for proven host policy', () => {
     const html=renderToStaticMarkup(createElement(NativeIngressReadback,{status:source}));
     expect(html).toContain('Management ingress evidence');
-    expect(html).toContain('Web management CIDR allowlist');
-    expect(html).toContain('Not configured');
+    expect(html).toContain('Administrator networks');
+    expect(html).toContain('Not restricted');
+    const restricted=renderToStaticMarkup(createElement(NativeIngressReadback,{status:{
+      ...source, management_ingress:{...source.management_ingress, web_allowlist:'enforced'},
+    }}));
+    expect(restricted).toContain('<dd>Restricted</dd>');
     expect(html).toContain('Host SSH enforcement');
     expect(html).toContain('Not verified');
-    expect(html).toContain('Management access changes by Grant');
+    expect(html).toContain('SSH and firewall changes by Grant');
     expect(html).toContain('Not authorized');
     expect(html).not.toContain('<button');
     expect(html).not.toContain('Apply SSH');

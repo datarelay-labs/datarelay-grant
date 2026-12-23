@@ -128,6 +128,27 @@ def main():
             "and unfinished committed executions become UNKNOWN"
         ),
     )
+    recover = sub.add_parser(
+        "account-recover",
+        help="Reset one account's password or MFA when no administrator can",
+        description=(
+            "Reset the password and/or MFA of one existing account and end its sessions. "
+            "Requests already waiting cannot be decided by signing in to that account."
+        ),
+    )
+    recover.add_argument("--username", required=True)
+    recover.add_argument("--reset-password", action="store_true",
+                         help="Prompt twice for a new password without echo")
+    recover.add_argument("--reset-mfa", action="store_true",
+                         help="Remove MFA enrollment and recovery codes")
+    sub.add_parser(
+        "management-access-clear",
+        help="Remove the administrator network restriction",
+        description=(
+            "Remove the administrator network restriction after it locked every "
+            "administrator out. Accounts, sessions and approvals are unchanged."
+        ),
+    )
     args = parser.parse_args()
     os.umask(0o077)
     config = Path(args.config).resolve()
@@ -201,6 +222,28 @@ def main():
             draft.username, draft.email, draft.password, draft.role
         )
         print("Created local account:", user["username"])
+    elif args.command == "account-recover":
+        from .account_admin import AccountAdmin
+
+        if not (args.reset_password or args.reset_mfa):
+            raise SystemExit(
+                "ACCOUNT_RECOVER_REFUSED: choose --reset-password, --reset-mfa or both")
+        replacement = None
+        if args.reset_password:
+            replacement = getpass.getpass("New password (8+ chars; uppercase, number, special): ")
+            if replacement != getpass.getpass("Confirm password: "):
+                raise SystemExit("Passwords do not match")
+        try:
+            result = AccountAdmin(db).recover_as_local_operator(
+                args.username, password=replacement, mfa=args.reset_mfa)
+        except GrantError as exc:
+            raise SystemExit(f"ACCOUNT_RECOVER_REFUSED: {exc.code}") from None
+        print(f"Account recovered; {result['sessions_revoked']} session(s) ended.")
+    elif args.command == "management-access-clear":
+        from .management_access import clear_as_local_operator
+
+        clear_as_local_operator(db)
+        print("Administrator network restriction removed.")
     elif args.command == "recovery-resume":
         from .core import Core
 

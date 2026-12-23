@@ -94,6 +94,8 @@ def main():
             smtp_starttls=False,
             smtp_from="grant@example.invalid",
             web_root=ROOT / "web/dist",
+            # Browser contexts that set X-Forwarded-For stand in for the reverse proxy.
+            trust_proxy_client_address=True,
         )
         app = create_app(settings)
         password = "GrantTest1!"

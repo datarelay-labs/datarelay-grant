@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import Query, Request, Response
 
 from . import __version__
+from .account_admin import AccountAdmin
 from .audit_evidence import audit_export, audit_search, request_chain, sanitized_detail
 from .auth import require_current_authority
 from .configuration_portability_v2 import (
@@ -20,7 +21,16 @@ from .db import audit
 from .display_timezone import admin_projection, update_default
 from .errors import GrantError
 from .foundation_delivery import notification_destinations
-from .models import AdminDisplayTimezoneUpdate, NewUser
+from .management_access import client_address
+from .management_access import read as read_access
+from .management_access import update as update_access
+from .models import (
+    AdminDisplayTimezoneUpdate,
+    ManagementAccessUpdate,
+    NewUser,
+    PasswordReset,
+    RoleChange,
+)
 from .operational_readiness import operational_readiness
 from .operations import operations_summary
 
@@ -31,6 +41,8 @@ def _display_timezone_default(app) -> str:
 
 
 def register_admin(app, actor):
+    accounts = AccountAdmin(app.state.db)
+
     @app.get("/api/v1/admin/info")
     def info(request: Request):
         actor(request).require_admin()
@@ -75,21 +87,7 @@ def register_admin(app, actor):
 
     @app.get("/api/v1/admin/users")
     def users(request: Request):
-        actor(request).require_admin()
-        with app.state.db.transaction(write=False) as conn:
-            rows = conn.execute(
-                "SELECT id,username,email,role,enabled FROM users ORDER BY username"
-            ).fetchall()
-        return [
-            {
-                "id": r["id"],
-                "displayName": r["username"],
-                "detail": r["email"],
-                "role": {"value": r["role"], "label": r["role"]},
-                "status": "enabled" if r["enabled"] else "disabled",
-            }
-            for r in rows
-        ]
+        return accounts.users(actor(request))
 
     @app.post("/api/v1/admin/users", status_code=201)
     def create_user(body: NewUser, request: Request):
@@ -101,18 +99,47 @@ def register_admin(app, actor):
 
     @app.post("/api/v1/admin/users/{ident}/disable")
     def disable_user(ident: str, request: Request):
-        principal = actor(request)
-        principal.require_admin()
-        if ident == principal.id:
-            raise GrantError("CANNOT_DISABLE_CURRENT_ACCOUNT", 409)
-        with app.state.db.transaction() as conn:
-            require_current_authority(conn, principal)
-            if not conn.execute("SELECT id FROM users WHERE id=?", (ident,)).fetchone():
-                raise GrantError("ACCOUNT_NOT_FOUND", 404)
-            conn.execute("UPDATE users SET enabled=0 WHERE id=?", (ident,))
-            conn.execute("DELETE FROM sessions WHERE user_id=?", (ident,))
-            audit(conn, None, principal.id, "user.disabled", {"user_id": ident})
-        return {"id": ident, "enabled": False}
+        return accounts.set_enabled(actor(request), ident, False)
+
+    @app.post("/api/v1/admin/users/{ident}/enable")
+    def enable_user(ident: str, request: Request):
+        return accounts.set_enabled(actor(request), ident, True)
+
+    @app.put("/api/v1/admin/users/{ident}/role")
+    def change_role(ident: str, body: RoleChange, request: Request):
+        return accounts.set_role(actor(request), ident, body.role, body.expected_role)
+
+    @app.post("/api/v1/admin/users/{ident}/password")
+    def reset_password(ident: str, body: PasswordReset, request: Request):
+        return accounts.reset_password(actor(request), ident, body.new_password)
+
+    @app.post("/api/v1/admin/users/{ident}/mfa-reset")
+    def reset_mfa(ident: str, request: Request):
+        return accounts.reset_mfa(actor(request), ident)
+
+    @app.delete("/api/v1/admin/users/{ident}/sessions")
+    def revoke_user_sessions(ident: str, request: Request):
+        return accounts.revoke_user_sessions(actor(request), ident)
+
+    @app.get("/api/v1/admin/sessions")
+    def sessions(request: Request):
+        return accounts.sessions(actor(request))
+
+    @app.delete("/api/v1/admin/sessions/{session_id}")
+    def revoke_session(session_id: str, request: Request):
+        return accounts.revoke_session(actor(request), session_id)
+
+    @app.get("/api/v1/admin/management-access")
+    def management_access(request: Request):
+        return read_access(
+            app.state.db, actor(request), client_address(request, app.state.settings),
+        )
+
+    @app.put("/api/v1/admin/management-access")
+    def update_management_access(body: ManagementAccessUpdate, request: Request):
+        return update_access(
+            app.state.db, actor(request), client_address(request, app.state.settings), body,
+        )
 
     @app.get("/api/v1/admin/audit")
     def audits(request: Request):

@@ -253,6 +253,42 @@ the Web build (LOCK_SERIALIZATION PASS). Other hosts must explicitly sequence
 the two commands. Isolated fixture E2E never represents actual
 DataRelay consumer or Stellar receiver acceptance.
 
+## Accounts, sessions and administrator networks
+
+**System management > Access & security** covers daily account work: create,
+disable or enable accounts, change a role, reset a password or a lost MFA
+device, and end sessions. An administrator cannot disable, demote or reset their
+own account, so one working administrator always remains.
+
+After an administrator resets someone's password or MFA, requests that were
+already waiting cannot be decided by signing in to that account
+(`APPROVER_CREDENTIAL_RESET`). Otherwise whoever set the new credential could
+approve in that person's place. Reassign the request or have it submitted again.
+
+**Management Access (ACL)** limits the networks administrators can use. It does
+not affect requesters, approvers, emailed decisions or integration tokens. Grant
+listens on loopback behind the reverse proxy, so it must be told to trust the
+address that proxy reports:
+
+1. Make the proxy set `X-Forwarded-For`, replacing or appending the address it
+   sees. Grant uses only the last entry; earlier ones can be forged by a client.
+   For nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`
+2. Add `"trust_proxy_client_address": true` to the private configuration and
+   restart Grant.
+3. Check that **Your address** on the page is correct, then add the networks.
+
+Grant refuses a list that does not contain the address of the person saving it.
+
+If nobody can sign in, the operator with access to the private configuration can
+recover locally. Both commands are recorded in the audit as `local-operator`:
+
+```bash
+uv run --frozen grant --config /absolute/private-state/grant.json \
+  account-recover --username admin --reset-password --reset-mfa
+uv run --frozen grant --config /absolute/private-state/grant.json \
+  management-access-clear
+```
+
 ## Backup, restore and restart
 
 ```sh

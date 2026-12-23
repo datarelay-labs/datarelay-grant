@@ -26,6 +26,10 @@ describe('PF-02 real Grant administration adapter, not a Control authority clone
       ['core.backup-import', 'grant.lifecycle.guidance', 'lifecycle', 'view'],
       ['core.audit', 'grant.audit', 'audit', 'view'],
       ['core.health', 'grant.health', 'health', 'view'],
+      ['core.acl', 'grant.management-access', 'access', 'manage'],
+      ['core.mfa', 'grant.mfa', 'mfa', 'manage'],
+      ['core.rbac', 'grant.roles', 'roles', 'manage'],
+      ['core.sessions', 'grant.sessions', 'sessions', 'manage'],
       ['grant.smtp.test', 'grant.smtp.test', 'mail', 'manage'],
     ] as const;
     for (const [id, actionId, detail, access] of cases) {
@@ -88,7 +92,7 @@ describe('PF-02 real Grant administration adapter, not a Control authority clone
     )).toBeNull();
   });
 
-  it('does not rebrand unsupported Control access, roles, sessions or backup as functional Grant', () => {
+  it('maps only implemented Grant tasks and leaves retention and restore unavailable', () => {
     const safe = {
       'admin-hub-https': 'core.https',
       'admin-hub-user-management': 'core.users',
@@ -96,13 +100,16 @@ describe('PF-02 real Grant administration adapter, not a Control authority clone
       'admin-hub-display-timezone': 'core.timezone',
       'admin-hub-network': 'core.network',
       'admin-hub-audit': 'core.audit',
+      'admin-hub-mfa': 'core.mfa',
+      'admin-hub-acl': 'core.acl',
+      'admin-hub-roles': 'core.rbac',
+      'admin-hub-sessions': 'core.sessions',
       'admin-hub-system-health': 'core.health',
     };
     for (const [id, expected] of Object.entries(safe)) {
       expect(grantTaskForControlCatalogId(id)).toBe(expected);
     }
     for (const id of [
-      'admin-hub-mfa', 'admin-hub-acl', 'admin-hub-roles', 'admin-hub-sessions',
       'admin-hub-retention', 'admin-hub-backup', 'admin-hub-no-such-task',
       'toString',
     ]) {

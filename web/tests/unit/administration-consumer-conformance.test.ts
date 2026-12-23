@@ -72,7 +72,7 @@ describe('Grant actual Control-source Administration consumer conformance', () =
 
   it('does not report unbound Control-native effects as working Grant operations', () => {
     const tasks = allTasks(realProjection(admin).consumer);
-    for (const id of ['core.acl','core.mfa','core.rbac','core.sessions','core.retention','grant.smtp.configure']) {
+    for (const id of ['core.retention','grant.smtp.configure']) {
       const task = tasks.find(t => t.id === id);
       expect(task?.availability).toBe('unavailable');
       expect(task?.target).toBeUndefined();

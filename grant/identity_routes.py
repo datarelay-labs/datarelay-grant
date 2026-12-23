@@ -8,6 +8,7 @@ from fastapi import Request, Response
 from .auth import digest, require_current_authority
 from .db import audit
 from .display_timezone import update_user, user_projection
+from .management_access import client_address
 from .models import DisplayTimezoneUpdate, Login, MfaCode, PasswordChange
 
 
@@ -32,7 +33,7 @@ def register_identity(app, human):
     @app.post("/api/v1/auth/login")
     def login(body: Login, request: Request, response: Response):
         token, pending = auth.login(
-            body.username, body.password, request.client.host if request.client else "unknown"
+            body.username, body.password, client_address(request, settings)
         )
         set_session(response, token, pending)
         return {"state": "mfa_required" if pending else "authenticated", "csrf": auth.csrf(token)}

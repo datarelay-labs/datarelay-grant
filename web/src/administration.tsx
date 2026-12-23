@@ -56,6 +56,9 @@ import { Form, Select, useTask } from './common';
 import type { User } from './types';
 import { NativeIngressReadback, NativeLifecycleReadback, OperationalSecurityReadinessReadout, type OperationalSecurityReadiness } from './operational_security_readiness';
 import { formatDisplayIso } from './display_timezone';
+import {
+  AccountRecovery, ManagementAccessSettings, MfaAdministration, RoleAdministration, SessionAdministration,
+} from './access_administration';
 import { AdminDisplayTimezoneSettings, PersonalDisplayTimezoneSettings } from './display_timezone_settings';
 import './administration-detail.css';
 
@@ -77,6 +80,10 @@ const administrationSectionLabels: Record<Exclude<AdminSection, null>, string> =
   network: 'Network',
   timezone: 'Display timezone',
   lifecycle: 'Backup & Import',
+  access: 'Management Access (ACL)',
+  mfa: 'Multi-Factor Authentication',
+  roles: 'Roles & Permissions',
+  sessions: 'Sessions',
 };
 
 function availability(user: User, capability: string): CapabilityAvailability {
@@ -137,10 +144,10 @@ export function Administration({ user }: { user: User }) {
       'core.https': { availability: availability(user, 'system.info.read'), access: 'view', target: { kind: 'action', actionId: 'grant.deployment.https' }, notes: 'View the configured Grant service origin. Listener, certificate and redirect changes remain deployment-operator owned.' },
       'core.users': { availability: availability(user, 'users.manage'), access: user.role === 'admin' ? 'manage' : 'view', target: { kind: 'action', actionId: 'grant.accounts' }, effects: ['security_sensitive'] },
       'core.password': { availability: availability(user, 'identity.password.change'), access: 'view', target: { kind: 'path', path: '/security' }, notes: 'Open personal password and MFA self-service. No system-wide password policy editor exists.' },
-      'core.acl': { availability: 'unavailable', access: 'view', notes: 'Grant does not yet expose a product-owned SSH/Web/API management allowlist. Deployment access remains operator-owned.' },
-      'core.mfa': { availability: 'unavailable', access: 'view', notes: 'Personal TOTP and recovery are available under Account & Security; Grant does not yet expose administrator-wide MFA lifecycle management.' },
-      'core.rbac': { availability: 'unavailable', access: 'view', notes: 'Grant currently enforces its native admin/member roles but does not expose a separate administrator role-policy editor.' },
-      'core.sessions': { availability: 'unavailable', access: 'view', notes: 'Personal session review/revoke is available under Account & Security; Grant does not expose an administrator-wide session directory.' },
+      'core.acl': { availability: availability(user, 'management.access.manage'), access: user.role === 'admin' ? 'manage' : 'view', target: { kind: 'action', actionId: 'grant.management-access' }, effects: ['security_sensitive'], notes: 'Limit the networks administrators can use. Host SSH and firewall rules stay with the operator.' },
+      'core.mfa': { availability: availability(user, 'users.manage'), access: user.role === 'admin' ? 'manage' : 'view', target: { kind: 'action', actionId: 'grant.mfa' }, effects: ['security_sensitive'], notes: 'See who has MFA and reset a lost authenticator.' },
+      'core.rbac': { availability: availability(user, 'users.manage'), access: user.role === 'admin' ? 'manage' : 'view', target: { kind: 'action', actionId: 'grant.roles' }, effects: ['security_sensitive'], notes: 'Assign the Administrator or Member role.' },
+      'core.sessions': { availability: availability(user, 'sessions.manage'), access: user.role === 'admin' ? 'manage' : 'view', target: { kind: 'action', actionId: 'grant.sessions' }, effects: ['security_sensitive'], notes: 'See who is signed in and end sessions.' },
       'core.timezone': { availability: availability(user, 'display.timezone.manage'), access: user.role === 'admin' ? 'manage' : 'view', target: { kind: 'action', actionId: 'grant.display-timezone' }, notes: 'Set the platform IANA display default. Personal account overrides remain independent; stored timestamps remain UTC.' },
       'core.network': { availability: availability(user, 'system.info.read'), access: 'view', target: { kind: 'action', actionId: 'grant.deployment.network' }, notes: 'View the configured Grant service origin. Listener and reverse-proxy changes remain deployment-operator owned.' },
       'core.retention': { availability: 'unavailable', access: 'view', notes: 'No web-managed record retention policy editor exists.' },
@@ -527,6 +534,8 @@ export function Administration({ user }: { user: User }) {
               another action. An ambiguous POST is never retried automatically.
             </Alert>
           ) : null}
+          <AccountRecovery key={accountDisableAttempts.length} user={user}
+            onChanged={() => { attemptedAccountIds.current.clear(); setAccountDisableAttempts([]); void load(); }} />
           <Card
             title="Create local account"
             description="Only Grant administrators may create users. Review the exact account and role before the one privileged POST. No default credentials are supplied."
@@ -655,6 +664,14 @@ export function Administration({ user }: { user: User }) {
       ) : null}
 
       {section === 'timezone' ? <AdminDisplayTimezoneSettings /> : null}
+
+      {section === 'access' ? <ManagementAccessSettings /> : null}
+
+      {section === 'mfa' ? <MfaAdministration user={user} /> : null}
+
+      {section === 'roles' ? <RoleAdministration user={user} /> : null}
+
+      {section === 'sessions' ? <SessionAdministration /> : null}
 
       {section === 'mail' ? (
         <Card

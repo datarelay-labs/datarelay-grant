@@ -1,5 +1,6 @@
 """Strict bounded public input contracts. No inbound destination/approver override."""
 
+import ipaddress
 import re
 from typing import Any, Literal
 
@@ -353,6 +354,29 @@ class DisplayTimezoneUpdate(Input):
 class AdminDisplayTimezoneUpdate(Input):
     timezone: str = Field(min_length=1, max_length=128)
     expected_timezone: str = Field(min_length=1, max_length=128)
+
+
+class RoleChange(Input):
+    role: Literal["admin", "member"]
+    expected_role: Literal["admin", "member"]
+
+
+class PasswordReset(Input):
+    new_password: str = Field(min_length=8, max_length=256)
+
+
+class ManagementAccessUpdate(Input):
+    networks: list[str] = Field(max_length=64)
+    expected_revision: int = Field(ge=0)
+
+    @field_validator("networks")
+    @classmethod
+    def exact_networks(cls, value: list[str]) -> list[str]:
+        for item in value:
+            # ip_network rejects host bits, so 10.1.2.3/8 is never widened silently.
+            if len(item) > 64 or ipaddress.ip_network(item).prefixlen == 0:
+                raise ValueError("Each entry must be one exact IPv4 or IPv6 network")
+        return value
 
 
 class PasswordChange(Input):

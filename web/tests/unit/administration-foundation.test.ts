@@ -42,14 +42,11 @@ describe('Grant consumes actual Control-source Foundation Administration with na
 
   it('keeps unsupported Grant-host controls visible but inert', () => {
     const html = htmlFor(administrator);
-    for (const id of ['core.acl', 'core.mfa', 'core.rbac', 'core.sessions',
-      'core.retention', 'grant.smtp.configure']) {
+    for (const id of ['core.retention', 'grant.smtp.configure']) {
       expect(html).toContain('data-testid="' + id + '"');
     }
     expect(html).toContain('no accepted editable Web API');
     expect(html).toContain('This action is not available to the current product account.');
-    expect(html).not.toContain('aria-label="Manage Management Access (ACL)"');
-    expect(html).not.toContain('aria-label="Manage Roles &amp; Permissions"');
     expect(html).not.toContain('Confirm restore');
     expect(html).not.toContain('Apply SSH rule');
   });

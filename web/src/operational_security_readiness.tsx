@@ -23,7 +23,7 @@ export type OperationalSecurityReadiness = {
     rotation_authorized: false;
   };
   management_ingress: {
-    web_allowlist: 'not_configured';
+    web_allowlist: 'not_configured' | 'enforced';
     host_ssh_enforcement: 'not_verified';
     access_rule_change_authorized: false;
   };
@@ -56,7 +56,7 @@ export function validOperationalSecurityReadiness(value: unknown): value is Oper
     Number.isSafeInteger(secret.revoked_integration_tokens) &&
     secret.revoked_integration_tokens >= 0 && secret.material_exposed === false &&
     secret.rotation_authorized === false && exactRecord(ingress) &&
-    ingress.web_allowlist === 'not_configured' &&
+    (ingress.web_allowlist === 'not_configured' || ingress.web_allowlist === 'enforced') &&
     ingress.host_ssh_enforcement === 'not_verified' &&
     ingress.access_rule_change_authorized === false;
 }
@@ -87,7 +87,8 @@ export function OperationalSecurityReadinessReadout({ status }: {
           {status.secret_lifecycle.revoked_integration_tokens} revoked</dd>
         <dt>Credential rotation policy</dt><dd>Not configured</dd>
         <dt>Host SSH allowlist</dt><dd>Not verified</dd>
-        <dt>Web management CIDR allowlist</dt><dd>Not configured</dd>
+        <dt>Administrator networks</dt>
+        <dd>{status.management_ingress.web_allowlist === 'enforced' ? 'Restricted' : 'Not restricted'}</dd>
         <dt>Approval and audit record retention</dt><dd>Not configured</dd>
       </dl>
       <p>Enabled tokens do not imply healthy key rotation. HTTP transport acceptance,
@@ -146,9 +147,10 @@ export function NativeIngressReadback({ status }: {
   return <Card title="Management ingress evidence"
     description="Read-only stored Grant facts, not a host firewall or reverse-proxy inspection.">
     <dl className="grant-facts">
-      <dt>Web management CIDR allowlist</dt><dd>Not configured</dd>
+      <dt>Administrator networks</dt>
+        <dd>{status.management_ingress.web_allowlist === 'enforced' ? 'Restricted' : 'Not restricted'}</dd>
       <dt>Host SSH enforcement</dt><dd>Not verified</dd>
-      <dt>Management access changes by Grant</dt><dd>Not authorized</dd>
+      <dt>SSH and firewall changes by Grant</dt><dd>Not authorized</dd>
     </dl>
     <p>Only the configured service origin is known to Grant. Public listeners,
       certificate verification, SSH rules and policy apply must be inspected

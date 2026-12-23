@@ -32,17 +32,19 @@ SAFE_ENUMS: dict[str, set[str]] = {
     "verification_mode": {
         "EMAIL_PIN", "EMAIL_PIN_PLUS_OTP", "EMAIL_PIN_PLUS_MFA",
     },
+    "role": {"admin", "member"},
+    "previous_role": {"admin", "member"},
     "issuance_state": {"ACTIVE", "LOCKED", "CONSUMED", "REVOKED"},
 }
 SAFE_NUMBERS = {
     "approvals", "required", "revision", "policy_version", "version",
-    "assignment_epoch", "failed_attempts", "generation",
+    "assignment_epoch", "failed_attempts", "generation", "network_count",
 }
 SAFE_BOOLEAN = {"committed", "replay", "enabled", "locked", "mfa"}
 SAFE_IDENTIFIER = re.compile(r"^[a-zA-Z0-9_-]{1,100}$")
 SAFE_IDS = {
     "event_id", "token_id", "integration_id", "profile_id", "request_id",
-    "group_id", "execution_id", "delegation_id", "action_hash",
+    "group_id", "user_id", "session_id", "execution_id", "delegation_id", "action_hash",
     "recipient_id", "mailbox_recipient_id", "verified_person_id", "represented_approver",
     "approval_assignment_id", "approval_step_id", "issuance_id", "challenge_id",
 }

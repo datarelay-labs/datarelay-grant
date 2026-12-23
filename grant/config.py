@@ -31,6 +31,8 @@ class Settings:
     decision_link_ttl_seconds: int = 604800  # seven days; bounded by request deadline
     decision_verification_default: str = "EMAIL_PIN"
     decision_pin_digits: int = 4  # Per-installation issuance policy; historical codes remain valid.
+    # True only if the reverse proxy itself sets the last X-Forwarded-For entry.
+    trust_proxy_client_address: bool = False
     web_root: Path = Path(__file__).resolve().parents[1] / "web/dist"
 
     def __post_init__(self) -> None:
@@ -68,6 +70,8 @@ class Settings:
             raise ValueError("Invalid decision_verification_default")
         if type(self.decision_pin_digits) is not int or self.decision_pin_digits not in (4, 6):
             raise ValueError("decision_pin_digits must be 4 or 6")
+        if type(self.trust_proxy_client_address) is not bool:
+            raise ValueError("trust_proxy_client_address must be true or false")
         if not 300 <= self.decision_link_ttl_seconds <= 2592000:
             raise ValueError("decision_link_ttl_seconds outside supported bounds")
         if not 1 <= self.max_delivery_attempts <= 20:

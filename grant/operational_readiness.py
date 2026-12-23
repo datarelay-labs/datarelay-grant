@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from .auth import Principal, require_current_authority
 from .db import Database
+from .management_access import is_enforced
 
 
 def operational_readiness(db: Database, actor: Principal) -> dict:
@@ -24,6 +25,7 @@ def operational_readiness(db: Database, actor: Principal) -> dict:
         ).fetchone()
         # Never treat a missing or malformed recovery sentinel as unpaused.
         paused = paused_row is not None and paused_row["value"] == "1"
+        access_enforced = is_enforced(conn)
         pause_verified = paused_row is not None and paused_row["value"] in ("0", "1")
     return {
         "schema_version": 1,
@@ -50,10 +52,10 @@ def operational_readiness(db: Database, actor: Principal) -> dict:
             "material_exposed": False,
             "rotation_authorized": False,
         },
-        # Host allowlists must be enforced at ingress and the host itself;
-        # neither deployment policy nor firewall readback is present here.
+        # Grant limits administrator accounts by client network. Host SSH and
+        # firewall rules stay with the operator; no readback of them exists.
         "management_ingress": {
-            "web_allowlist": "not_configured",
+            "web_allowlist": "enforced" if access_enforced else "not_configured",
             "host_ssh_enforcement": "not_verified",
             "access_rule_change_authorized": False,
         },

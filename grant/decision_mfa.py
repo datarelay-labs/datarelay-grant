@@ -13,6 +13,7 @@ import time
 
 import pyotp
 
+from .account_admin import require_credential_older_than_request
 from .auth import Principal, require_current_authority
 from .config import Settings
 from .db import Database, audit
@@ -43,6 +44,9 @@ class DecisionMfa:
                 raise GrantError("FRESH_IDENTITY_MFA_REQUIRED", 403)
             if current_required(conn, state) != "EMAIL_PIN_PLUS_MFA":
                 raise GrantError("FRESH_IDENTITY_MFA_NOT_REQUIRED", 409)
+            require_credential_older_than_request(conn, actor.id, conn.execute(
+                "SELECT created_at FROM requests WHERE id=?", (state["request_id"],)
+            ).fetchone()[0])
             context_digest = _digest(
                 self.settings, "confirmation", confirmation_token,
             )

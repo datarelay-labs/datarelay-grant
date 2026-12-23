@@ -2387,6 +2387,9 @@ class Core:
             represented = self._delegated_from(conn, actor.id, members, now)
             if not represented or actor.id == row["requester_id"]:
                 raise GrantError("ASSIGNED_APPROVER_REQUIRED", 403)
+            from .account_admin import require_credential_older_than_request
+
+            require_credential_older_than_request(conn, actor.id, row["created_at"])
             prior = conn.execute(
                 "SELECT decision FROM request_decisions WHERE request_id=? AND actor_id=?",
                 (ident, represented),
