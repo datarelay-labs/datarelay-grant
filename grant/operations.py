@@ -7,6 +7,18 @@ import time
 from .auth import Principal, require_current_authority
 from .db import Database
 
+# Requests with a failed mail, and requests whose latest callback failed. Starting
+# from the few failures avoids looking up the deliveries of every request.
+FAILED = """
+    failed_email AS (
+        SELECT DISTINCT request_id FROM outbox WHERE state='FAILED' AND kind='email'),
+    failed_webhook AS (
+        SELECT DISTINCT request_id FROM outbox o
+        WHERE o.state='FAILED' AND o.kind='webhook' AND NOT EXISTS(
+            SELECT 1 FROM outbox n WHERE n.request_id=o.request_id AND n.kind='webhook'
+              AND (n.created_at,n.id)>(o.created_at,o.id)))
+"""
+
 
 def operations_summary(db: Database, actor: Principal) -> dict:
     actor.require_admin()
@@ -14,7 +26,7 @@ def operations_summary(db: Database, actor: Principal) -> dict:
         require_current_authority(conn, actor)
         now = time.time()
         aggregate = conn.execute(
-            """SELECT
+            "WITH " + FAILED + """SELECT
                 COUNT(*) AS total,
                 SUM(CASE WHEN r.state IN ('AWAITING','HELD') THEN 1 ELSE 0 END) AS pending,
                 SUM(CASE WHEN r.state='HELD' THEN 1 ELSE 0 END) AS held,
@@ -32,22 +44,10 @@ def operations_summary(db: Database, actor: Principal) -> dict:
                     THEN 1 ELSE 0 END) AS execution_unknown,
                 SUM(CASE WHEN r.execution_state='REPORTED_FAILED'
                     THEN 1 ELSE 0 END) AS execution_failed,
-                SUM(CASE WHEN EXISTS(
-                    SELECT 1 FROM outbox o
-                    WHERE o.request_id=r.id AND o.kind='email' AND o.state='FAILED')
-                    THEN 1 ELSE 0 END) AS email_failed,
-                SUM(CASE WHEN (
-                    SELECT o.state FROM outbox o
-                    WHERE o.request_id=r.id AND o.kind='webhook'
-                    ORDER BY o.created_at DESC,o.id DESC LIMIT 1
-                    )='FAILED' THEN 1 ELSE 0 END) AS webhook_failed,
-                SUM(CASE WHEN (
-                    EXISTS(SELECT 1 FROM outbox o
-                      WHERE o.request_id=r.id AND o.kind='email' AND o.state='FAILED')
-                    OR (SELECT o.state FROM outbox o
-                      WHERE o.request_id=r.id AND o.kind='webhook'
-                      ORDER BY o.created_at DESC,o.id DESC LIMIT 1)='FAILED'
-                    ) THEN 1 ELSE 0 END) AS delivery_failed,
+                SUM(r.id IN (SELECT request_id FROM failed_email)) AS email_failed,
+                SUM(r.id IN (SELECT request_id FROM failed_webhook)) AS webhook_failed,
+                SUM(r.id IN (SELECT request_id FROM failed_email
+                             UNION SELECT request_id FROM failed_webhook)) AS delivery_failed,
                 AVG(CASE WHEN r.decision_at IS NOT NULL
                     THEN MAX(r.decision_at-r.created_at,0) ELSE NULL END)
                     AS approval_latency_seconds
@@ -101,12 +101,8 @@ def operations_summary(db: Database, actor: Principal) -> dict:
             # FAILED callback ceases to be an unresolved failure after a
             # newer callback has been successfully delivered for that request.
             failed_callbacks = conn.execute(
-                """SELECT COUNT(*) FROM requests r
-                   WHERE r.integration_id=? AND (
-                     SELECT o.state FROM outbox o
-                     WHERE o.request_id=r.id AND o.kind='webhook'
-                     ORDER BY o.created_at DESC,o.id DESC LIMIT 1
-                   )='FAILED'""",
+                "WITH " + FAILED + """SELECT COUNT(*) FROM failed_webhook f
+                   JOIN requests r ON r.id=f.request_id WHERE r.integration_id=?""",
                 (item["id"],),
             ).fetchone()[0]
             accepted_at = delivery["accepted_at"]

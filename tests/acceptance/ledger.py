@@ -121,7 +121,7 @@ def rows(core: dict, browser: dict[str, bool], load: dict, previous: dict | None
                 state = "FAIL"
             elif not observed or missing:
                 state = "NOT_RUN"
-            elif ident in REMAINING:
+            elif ident in REMAINING and not any("full disk" in what for what, _ in observed):
                 state = "PARTIAL"
             elif ident in MEASURED:
                 state = "MEASURED_NOT_NUMERICALLY_QUALIFIED"
@@ -130,7 +130,7 @@ def rows(core: dict, browser: dict[str, bool], load: dict, previous: dict | None
             yield {
                 "SCENARIO_ID": ident, "FINAL_RESULT": state,
                 "OBSERVATIONS": len(observed),
-                "OPEN": " ".join([*missing, REMAINING.get(ident, "")]).strip(),
+                "OPEN": " ".join([*missing, REMAINING[ident] if state == "PARTIAL" else ""]).strip(),
                 "EVIDENCE": " | ".join(("" if passed else "FAILED ") + what for what, passed in observed)}
 
 

@@ -79,6 +79,24 @@ def test_waiting_for_the_database_does_not_stop_unrelated_requests(env):
     assert elapsed < 2
 
 
+def test_writers_take_turns_in_the_order_they_arrived(env):
+    order, threads = [], []
+
+    def write(number):
+        with env.db.transaction():
+            order.append(number)
+
+    with env.db.transaction():
+        for number in range(12):
+            threads.append(threading.Thread(target=write, args=(number,)))
+            threads[-1].start()
+            while len(env.db.writers.waiting) < number + 2:
+                time.sleep(0.001)
+    for thread in threads:
+        thread.join(timeout=10)
+    assert order == list(range(12)) and not env.db.writers.waiting
+
+
 def test_a_database_that_stays_busy_is_reported_as_temporary(env, monkeypatch):
     monkeypatch.setattr("grant.db.BUSY_SECONDS", 0.1)
     requester = env.human("requester")

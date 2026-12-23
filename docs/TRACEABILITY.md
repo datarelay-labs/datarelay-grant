@@ -40,7 +40,7 @@ product or provider.
 | An incomplete database was reported healthy, backed up and restored (#82) | Loss of approval records could go unnoticed | One schema contract for all paths; `test_schema_contract.py` |
 | All callers shared one request limit behind the proxy | One busy system blocked everyone | Limit per caller; `test_request_rate_limits.py` |
 | Every request, even reading, wrote to the database for its limit | On a slow disk requests failed with an internal error | Counted in memory; a busy database answers 503; `test_request_rate_limits.py` |
-| Lists read every delivery ever made, once per row, and the worker held the write lock every second | An inbox took a minute with 20,000 requests; submissions timed out | Indexes (schema v16), narrower queries, no lock when nothing is due; `test_schema_contract.py`, load profile with real history |
+| Lists read every delivery ever made, once per row, and the worker held the write lock every second | An inbox took a minute with 20,000 requests; submissions timed out | Indexes (schema v16), narrower queries, no lock when nothing is due, writes in order of arrival; `test_schema_contract.py`, load profile with real history |
 | Mail PIN and code checks shared one limit behind the proxy | One person could block every mail decision | Same rule for mail decisions; `test_request_rate_limits.py` |
 | Callbacks trusted only the bundled public CAs | Receivers with a private certificate could not be used | Host trust store; `test_private_ca_transport.py` |
 | A public port such as 8443 was also used internally | Grant and the proxy competed for the port | `listen_port`; `test_native_installation.py` |

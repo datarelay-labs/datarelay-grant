@@ -969,6 +969,17 @@ def recovery(story: Story) -> None:
               world.run("restore", "--input", backup, "--output", link),
               world.run("restore", "--input", broken, "--output", world.state / "new.sqlite")))
           and not (world.state / "new.sqlite").exists() and not (world.state / "elsewhere.sqlite").exists())
+    if world.system:  # Only root can create a file system that is really full.
+        small = world.state / "small"
+        small.mkdir()
+        subprocess.run(["mount", "-t", "tmpfs", "-o", "size=128k,mode=0777", "tmpfs", str(small)], check=True)
+        try:
+            full = world.run("backup", "--output", small / "backup.sqlite")
+            check("S-013", "on a full disk the backup is refused and leaves nothing behind",
+                  full.returncode and "BACKUP_REFUSED" in full.stderr and "Traceback" not in full.stderr
+                  and not list(small.iterdir()))
+        finally:
+            subprocess.run(["umount", str(small)], check=True)
     port = free_port()
     second = world.state / "clone.json"
     second.write_text(json.dumps({

@@ -7,10 +7,12 @@ import os
 import sqlite3
 import stat
 import tempfile
+import threading
 import time
 import uuid
+from collections import deque
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from copy import deepcopy
 from pathlib import Path
 
@@ -299,6 +301,34 @@ PRAGMA user_version=16;
 """
 
 
+class WriteQueue:
+    """Let this process write in order of arrival.
+
+    SQLite retries a busy database at random moments, so under load one unlucky
+    request could wait past the limit while later ones went ahead.
+    """
+
+    def __init__(self) -> None:
+        self.guard, self.waiting = threading.Lock(), deque()
+
+    @contextmanager
+    def turn(self) -> Iterator[None]:
+        mine = threading.Event()
+        with self.guard:
+            self.waiting.append(mine)
+            if self.waiting[0] is mine:
+                mine.set()
+        try:
+            if not mine.wait(BUSY_SECONDS):
+                raise GrantError("DATABASE_BUSY", 503)
+            yield
+        finally:
+            with self.guard:
+                self.waiting.remove(mine)
+                if self.waiting:
+                    self.waiting[0].set()
+
+
 def uid() -> str:
     return str(uuid.uuid4())
 
@@ -370,7 +400,7 @@ def _verified_copy(
 
 class Database:
     def __init__(self, path: Path):
-        self.path = path
+        self.path, self.writers = path, WriteQueue()
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         _ensure_private_database_path(path)
         with closing(self.connect()) as conn:
@@ -870,6 +900,10 @@ class Database:
 
     @contextmanager
     def transaction(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
+        with self.writers.turn() if write else nullcontext():
+            yield from self._transaction(write)
+
+    def _transaction(self, write: bool) -> Iterator[sqlite3.Connection]:
         conn = self.connect()
         try:
             try:
