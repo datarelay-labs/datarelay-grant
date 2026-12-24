@@ -16,7 +16,6 @@ export const grantRc50AdministrationDiscovery = {
 
 export const grantRc50AccountDiscovery = {
   filterLoadedAccountFacets: true,
-  sortLoadedAccounts: true,
   resetLoadedAccountFilters: true,
 } as const;
 

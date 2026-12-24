@@ -45,7 +45,6 @@ describe('opt-in Foundation RC50 product-owned loaded-list discovery', () => {
   it('only opts in to locally loaded account and session read-only filters', () => {
     expect(grantRc50AccountDiscovery).toEqual({
       filterLoadedAccountFacets: true,
-      sortLoadedAccounts: true,
       resetLoadedAccountFilters: true,
     });
     expect(grantRc50SessionDiscovery).toEqual({
