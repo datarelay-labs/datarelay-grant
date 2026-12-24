@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import threading
+import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -224,3 +225,34 @@ def test_real_loopback_http_claim_and_result():
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def test_a_claim_after_a_pause_does_not_use_a_connection_the_server_is_closing():
+    class ClosesIdleConnections(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        answered = False
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers["content-length"]))
+            if self.answered:  # It decided to close; the second request came too late.
+                self.close_connection = True
+                return
+            self.answered, body = True, json.dumps(CLAIM).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ClosesIdleConnections)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with GrantClient(f"http://127.0.0.1:{server.server_port}", "t", dev_loopback=True) as client:
+            assert client.claim(RID, "operation-1", ACTION)["committed"]
+            time.sleep(2.2)
+            assert client.claim(RID, "operation-1", ACTION)["committed"]
+    finally:
+        server.shutdown()
+        server.server_close()

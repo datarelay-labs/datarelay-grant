@@ -88,6 +88,9 @@ class GrantClient:
             trust_env=False,
             follow_redirects=False,
             timeout=15,
+            # Servers commonly close an idle connection after five seconds. A claim sent at
+            # that moment has no answer, and then nobody may simply repeat it.
+            limits=httpx.Limits(keepalive_expiry=2),
             transport=transport,
         )
 
