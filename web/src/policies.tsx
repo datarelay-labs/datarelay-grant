@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AdminFirstRunSetup } from './admin_first_run_setup';
 import { Alert, Button, Card, TextField, type AccountProjection } from '@datarelay-labs/foundation';
 import { api } from './api';
+import { duration } from './duration';
 import {registerGrantNavigationBlocker,type GrantNavigationIntent} from './grant_navigation';
 import { PolicyCloneConfirmation, createPolicyCloneReview, submitReviewedPolicyClone, type PolicyCloneIntent } from './policy_clone_review';
 import { Form, Select, TextArea, useTask, when } from './common';
@@ -1194,11 +1195,13 @@ export function Profiles() {
                 <TextField label="Reminder interval (seconds)" type="number" min={60} max={86400} required value={reminder} onChange={(event) => setReminder(event.target.value)} />
                 <TextField label="Maximum reminders" type="number" min={0} max={20} required value={count} onChange={(event) => setCount(event.target.value)} />
               </div>
+              <p>Approvers have {duration(Number(deadline))}. A reminder follows every {duration(Number(reminder))}, at most {count || 0} times.</p>
             </PolicyEditorSection>
 
             <PolicyEditorSection id="policy-execution-grant" title="Execution Grant"
               description="Limit the time an approved exact-action grant can be consumed.">
               <TextField label="Execution validity (seconds)" type="number" min={30} max={86400} required value={validity} onChange={(event) => setValidity(event.target.value)} />
+              <p>The connected system can use an approval for {duration(Number(validity))}.</p>
             </PolicyEditorSection>
 
             <PolicyEditorSection id="policy-notifications" title="Notifications"
@@ -1254,7 +1257,7 @@ export function Profiles() {
           {preview ? (
             <Alert tone="info" title={(preview.test_mode ? 'Isolated test: ' : 'Resolved policy: ') + preview.policy.name + ' v' + preview.policy.version}>
               <p>Approver: {users.find((user) => user.id === preview.approver_id)?.displayName ?? preview.approver_id} · specificity {preview.resolution.specificity} · execution allowed: {String(preview.execution_allowed)}</p>
-              <p>Deadline {preview.timing?.deadline_seconds ?? preview.policy.deadline_seconds}s · reminders {preview.timing?.reminder_seconds ?? preview.policy.reminder_seconds}s × {preview.timing?.max_reminders ?? preview.policy.max_reminders} · execution validity {preview.execution_grant?.validity_seconds ?? preview.policy.grant_seconds}s</p>
+              <p>Deadline {duration(preview.timing?.deadline_seconds ?? preview.policy.deadline_seconds)} · a reminder every {duration(preview.timing?.reminder_seconds ?? preview.policy.reminder_seconds)}, at most {preview.timing?.max_reminders ?? preview.policy.max_reminders} · approval usable for {duration(preview.execution_grant?.validity_seconds ?? preview.policy.grant_seconds)}</p>
               <p><strong>{preview.notification?.subject}</strong></p>
               <pre className="grant-mono">{preview.notification?.body}</pre>
               <p>{Object.entries(preview.resolution.selectors).map(([key, value]) => key + ': ' + (value.matched ? 'match' : 'no match') + (value.wildcard ? ' (any)' : '')).join(' · ')}</p>

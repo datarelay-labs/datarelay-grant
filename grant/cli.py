@@ -224,7 +224,10 @@ def main():
     # Refuse an unacknowledged recovery before Database() can create or
     # rewrite a restored SQLite file (including journal/header metadata).
     if args.command == "recovery-resume" and not args.acknowledge_external_reconciliation:
-        raise SystemExit("RECOVERY_RESUME_REFUSED: EXTERNAL_RECONCILIATION_ACK_REQUIRED")
+        raise SystemExit(
+            "RECOVERY_RESUME_REFUSED: EXTERNAL_RECONCILIATION_ACK_REQUIRED. First compare the "
+            "approved requests with what the connected systems really did, then repeat this "
+            "command with --acknowledge-external-reconciliation.")
     try:
         db = Database(settings.database)
     except (ValueError, RuntimeError, OSError, sqlite3.DatabaseError) as exc:

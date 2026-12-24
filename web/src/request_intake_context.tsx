@@ -1,5 +1,15 @@
 import { Alert, Button } from '@datarelay-labs/foundation';
+import { duration } from './duration';
 import type { Profile } from './types';
+
+const RULES: Record<string, string> = {
+  SINGLE: 'One approver', ANY_ONE: 'Any one member of a group', ALL: 'All members of a group',
+  N_OF_M: 'A set number of group members', SEQUENTIAL: 'Group members, one after the other',
+};
+const PROOFS: Record<string, string> = {
+  EMAIL_PIN: 'Link and PIN from the mail', EMAIL_PIN_PLUS_OTP: 'Link and PIN from the mail, and a code from a second mail',
+  EMAIL_PIN_PLUS_MFA: 'Link and PIN from the mail, and sign-in with an authenticator code',
+};
 
 /** An enabled DRAFT or TESTING policy is NOT a usable NewRequest policy.
  * Request creation remains authorized and resolved only by the backend.
@@ -32,7 +42,7 @@ export function NewRequestPolicyContext({ profile }: { profile: Profile | null }
           </p>
           <dl className="grant-facts">
             <dt>Operation</dt><dd>{profile.action_kind}</dd>
-            <dt>Approval rule</dt><dd>{profile.approval_mode}</dd>
+            <dt>Approval rule</dt><dd>{RULES[profile.approval_mode] ?? profile.approval_mode}</dd>
             <dt>Approver selection</dt><dd>{profile.approver_group_id
               ? 'Administrator-assigned group' : 'Administrator-assigned approver'}</dd>
             <dt>Required approvals</dt>
@@ -44,12 +54,12 @@ export function NewRequestPolicyContext({ profile }: { profile: Profile | null }
             <dt>Notification</dt><dd>{profile.email_template_name
               ?? (profile.notification_template_set_id || profile.email_template_id
                 ? 'Administrator-selected template' : 'System default notification')}</dd>
-            <dt>Decision deadline</dt><dd>{profile.deadline_seconds} seconds from creation</dd>
+            <dt>Decision deadline</dt><dd>{duration(profile.deadline_seconds)} after the request is created</dd>
             <dt>Execution grant validity</dt>
-            <dd>{profile.grant_seconds} seconds, only after separate human approval</dd>
+            <dd>{duration(profile.grant_seconds)}, only after separate human approval</dd>
             <dt>Decision verification</dt>
             <dd>{profile.verification_mode && profile.verification_mode !== 'INHERIT'
-              ? profile.verification_mode
+              ? PROOFS[profile.verification_mode] ?? profile.verification_mode
               : 'Server applies policy and integration requirements'}</dd>
           </dl>
           <details>

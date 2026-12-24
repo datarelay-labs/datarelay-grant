@@ -70,8 +70,8 @@ describe('P0 competitor-derived task-first New Request workspace', () => {
   it('shows exact operation, quorum, deadline, verification and grant timing from the selected active policy', () => {
     const html = markup(active);
     for (const word of [
-      'Production Deployment', 'service.deploy', 'N_OF_M', '2 required',
-      '3600 seconds', '1800 seconds', 'EMAIL_PIN_PLUS_MFA',
+      'Production Deployment', 'service.deploy', 'A set number of group members', '2 required',
+      '1 hour after the request is created', '30 minutes, only after', 'sign-in with an authenticator code',
       'Published request type', 'Policy version</dt><dd>7', 'Integration reference',
     ]) expect(html).toContain(word);
     expect(html).toContain('Administrator-assigned group');
