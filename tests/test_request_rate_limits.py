@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 
 from grant import management_access
 from grant.app import create_app
+from grant.db import audit
+from grant.errors import GrantError
 from grant.models import ApproverGroup, Profile
 
 HEALTH = "/api/v1/auth/session"
@@ -128,3 +130,25 @@ def test_busy_approvers_do_not_block_another_persons_mail_decision(env):
     for person in people[:2]:
         assert [check(person) for _ in range(16)] == [200] * 15 + [429]
     assert check(people[2]) == 200
+
+
+def test_an_integration_is_limited_in_total_and_without_a_database_write(env, monkeypatch):
+    monkeypatch.setattr("grant.auth.CALLER_REQUESTS_PER_MINUTE", 3)
+    waited = env.db.writers.turn
+    turns = []
+    monkeypatch.setattr(env.db.writers, "turn", lambda: turns.append(1) or waited())
+    for _ in range(3):
+        env.auth.api_token(env.token["token"])
+    with pytest.raises(GrantError, match="RATE_LIMITED"):
+        env.auth.api_token(env.token["token"])
+    assert turns == []
+
+
+def test_writing_does_not_copy_the_whole_log_back_every_time(env):
+    """A connection stays open while the server runs; the log is copied when it stops."""
+    log = env.db.path.with_name(env.db.path.name + "-wal")
+    with TestClient(env.app):
+        with env.db.transaction() as conn:
+            audit(conn, None, env.users["admin"]["id"], "test.event")
+        assert log.exists() and log.stat().st_size > 0
+    assert not log.exists()

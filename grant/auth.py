@@ -19,6 +19,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from .config import Settings
 from .db import Database, audit, json_text, uid
 from .errors import GrantError
+from .limits import CALLER_REQUESTS_PER_MINUTE, RequestCounter
 from .totp import matching_step, new_recovery_codes, new_secret, provisioning_uri
 
 PASSWORDS = PasswordHasher()
@@ -98,6 +99,7 @@ class Auth:
     def __init__(self, db: Database, settings: Settings):
         self.db = db
         self.settings = settings
+        self.counter = RequestCounter()
 
     def rate(self, key: str, limit: int = 120, seconds: int = 60) -> None:
         self.rates((key, limit, seconds))
@@ -230,7 +232,7 @@ class Auth:
             ).fetchone()
         if not row or not row["enabled"] or not row["integration_enabled"]:
             raise GrantError("AUTHENTICATION_REQUIRED", 401)
-        self.rate("integration:" + row["integration_id"])
+        self.counter.check([("integration:" + row["integration_id"], CALLER_REQUESTS_PER_MINUTE, 60)])
         return Principal(
             row["id"],
             "integration",

@@ -377,10 +377,10 @@ def run(site: Installation, people: int, per_person: int, soak: int, history: in
     stop_at = time.time() + soak
     lost: Counter = Counter()
 
-    def reader(person: Person, path: str, name: str) -> None:
+    def reader(person: Person, path: str, name: str, pause: float = 0.12) -> None:
         while time.time() < stop_at:
             lost[person.call(name, "GET", path).status_code] += 1
-            time.sleep(0.12)
+            time.sleep(pause)
 
     def writer(index: int) -> None:
         sequence = 0
@@ -399,8 +399,9 @@ def run(site: Installation, people: int, per_person: int, soak: int, history: in
         *[lambda i=i: writer(i) for i in range(people)],
         *[lambda i=i: reader(approvers[i], "/requests?view=needs", "inbox under load")
           for i in range(people)],
-        lambda: reader(admin, "/admin/audit/search", "audit under load"),
-        lambda: reader(admin, "/admin/health", "health under load")])
+        # One person: together these two stay below the limit for one address.
+        lambda: reader(admin, "/admin/audit/search", "audit under load", 0.25),
+        lambda: reader(admin, "/admin/health", "health under load", 0.25)])
     made = site.query("SELECT COUNT(*) FROM requests")[0][0] - count_before
     audited = (site.query("SELECT COUNT(*) FROM audit WHERE action='request.created'")[0][0]
                - audit_before)

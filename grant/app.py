@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from http import HTTPStatus
 from urllib.parse import urlsplit
 
@@ -20,10 +19,10 @@ from .config import Settings
 from .core import Core
 from .db import Database
 from .errors import GrantError
+from .limits import CALLER_REQUESTS_PER_MINUTE, RequestCounter
 from .management_access import client_address
 from .transport import Worker
 
-CALLER_REQUESTS_PER_MINUTE = 600
 INSTALLATION_REQUESTS_PER_MINUTE = 6000
 
 
@@ -40,29 +39,6 @@ def request_limits(request: Request, settings: Settings) -> list[tuple[str, int,
         (f"http-credential:{credential}", CALLER_REQUESTS_PER_MINUTE, 60),
         ("http-installation", INSTALLATION_REQUESTS_PER_MINUTE, 60),
     ]
-
-
-class RequestCounter:
-    """Count requests in memory: a database write per request, even for reading,
-    made every page wait for the disk. One process serves an installation, and
-    losing a one-minute count at a restart is harmless. Sign-in and PIN attempts
-    stay in the database.
-    """
-
-    def __init__(self) -> None:
-        self.windows: dict[str, tuple[int, float]] = {}
-
-    def check(self, limits: list[tuple[str, int, int]]) -> None:
-        now, exceeded = time.monotonic(), False
-        if len(self.windows) > 10_000:
-            self.windows = {k: v for k, v in self.windows.items() if v[1] > now}
-        for key, limit, seconds in limits:
-            hits, until = self.windows.get(key, (0, 0.0))
-            hits, until = (hits + 1, until) if until > now else (1, now + seconds)
-            self.windows[key] = hits, until
-            exceeded = exceeded or hits > limit
-        if exceeded:
-            raise GrantError("RATE_LIMITED", 429)
 
 
 def unique_object(pairs):
@@ -127,6 +103,15 @@ def create_app(settings: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app):
+        # SQLite copies its whole log into the database whenever the last connection
+        # closes. Keeping one open avoids that after every single write.
+        with closing(db.connect()) as held_open:
+            held_open.execute("SELECT 1 FROM runtime LIMIT 1").fetchone()
+            async with running():
+                yield
+
+    @asynccontextmanager
+    async def running():
         thread = None
         if settings.worker_enabled:
             thread = threading.Thread(target=worker_loop, name="grant-outbox", daemon=True)

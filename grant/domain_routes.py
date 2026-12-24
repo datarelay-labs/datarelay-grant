@@ -3,7 +3,7 @@
 from typing import Literal
 
 from fastapi import Query, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .email_assets import LogoUpload
 from .email_publication import (
@@ -193,7 +193,7 @@ def register_domain(app, actor, human, reader):
         delivery_state: str | None = Query(None, max_length=32),
         execution_state: str | None = Query(None, max_length=32),
     ):
-        return core.list_requests(
+        return JSONResponse(core.list_requests(
             reader(request),
             limit,
             offset,
@@ -211,7 +211,7 @@ def register_domain(app, actor, human, reader):
             created_before=created_before,
             delivery_state=delivery_state,
             execution_state=execution_state,
-        )
+        ))
 
     @app.post("/api/v1/requests", status_code=202)
     def create_request(body: Intake, request: Request):

@@ -6,6 +6,7 @@ import getpass
 import json
 import os
 import sqlite3
+import sys
 from pathlib import Path
 
 from cryptography.fernet import Fernet
@@ -267,6 +268,10 @@ def main():
         from .app import create_app
 
         # Always loopback; an explicitly configured TLS reverse proxy is separate.
+        # A thread that asks the database lets another run and waits for that one's turn
+        # to end. At the default of 5 ms, some forty times per request, a request under
+        # load kept the write lock for a third of a second.
+        sys.setswitchinterval(0.0005)
         uvicorn.run(
             create_app(settings),
             host="127.0.0.1",

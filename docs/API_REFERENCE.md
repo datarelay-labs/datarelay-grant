@@ -92,7 +92,7 @@ RFC 9457 form.
 | 409 | `VALID_APPROVAL_REQUIRED`, `GRANT_EXPIRED`, `ACTION_FINGERPRINT_MISMATCH`, `EXECUTION_ALREADY_COMMITTED`, `EXECUTION_BINDING_MISMATCH`, `RESULT_ALREADY_FINAL` | Read the request; do not act |
 | 413, 415 | `BODY_TOO_LARGE`, `JSON_REQUIRED` | Send JSON up to 64 KB |
 | 422 | `INVALID_INPUT` with `fields` | Correct the content |
-| 429 | | Wait. The limit is 600 calls per minute for one credential or address. |
+| 429 | | Wait. The limit is 600 calls per minute for one address or credential, and for one integration in total. |
 | 503 | `DATABASE_BUSY` | Nothing was changed. Repeat the request. |
 | 503 | `RECOVERY_RECONCILIATION_REQUIRED` | Grant was restored and is paused. Do not act; retry later. |
 
