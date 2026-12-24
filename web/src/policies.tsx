@@ -1089,7 +1089,7 @@ export function Profiles() {
       {view === 'details' ? (
         <Card
           title={editing ? 'Policy details' : 'Create approval policy'}
-          description="General, matching, approval, timing, execution grant and notifications are one bounded version."
+          description="Everything on this page is saved together as one version."
         >
           {!decisionSecurity.contractAvailable ? (
             <Alert tone="critical" title="Versioned verification policy unavailable">

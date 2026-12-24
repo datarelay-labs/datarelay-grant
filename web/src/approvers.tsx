@@ -183,7 +183,7 @@ export function approverGroupReconciliationCopy(
   return {
     title: 'Reconcile saved group before another change',
     message: uncertain
-      ? 'A group save POST may already have succeeded. Do not automatically retry it. Refresh saved groups and inspect current records before making another change.'
+      ? 'The group may already have been saved. It is not saved again automatically. Refresh saved groups and inspect current records before making another change.'
       : 'A group change was submitted. Refresh saved groups and inspect current records before making another change.',
   };
 }

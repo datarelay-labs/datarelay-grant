@@ -35,7 +35,7 @@ export function delegationReconciliationCopy(confirmed: boolean, uncertain: bool
   return {
     title: 'Reconcile delegation change',
     message: uncertain
-      ? 'A delegation creation or revocation POST may have committed. Inspect current role-scoped records before scheduling or revoking again. The client will not retry an uncertain write.'
+      ? 'The delegation may already have been created or revoked. Inspect current role-scoped records before scheduling or revoking again. The client will not retry an uncertain write.'
       : 'A delegation change was submitted. Inspect current role-scoped records before scheduling or revoking again. The client will not retry an uncertain write.',
   };
 }

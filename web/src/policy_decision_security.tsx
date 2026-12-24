@@ -165,7 +165,7 @@ export function DecisionSecurityFields({
         A blank validity inherits the installation setting (normally seven
         days); the server always caps the link at the original request
         deadline. The installed integration minimum
-        {' '}is {integration?.decision_verification_minimum ?? 'not exposed by this server'}.
+        {' '}is {integration?.decision_verification_minimum ?? 'not known until an integration is selected'}.
         The effective requirement may be stricter because of installation
         settings and other active policies for the same action.
       </p>
@@ -173,8 +173,7 @@ export function DecisionSecurityFields({
         An email PIN and an additional OTP sent to the SAME mailbox do
         not independently verify the named person and are NOT MFA.
         Fresh MFA requires an enabled, signed-in Grant account with newly
-        verified TOTP. A separate user-facing decision screen and real
-        mailbox/user E2E are still pending.
+        verified code from an authenticator app.
       </p>
       {!draft.contractAvailable ? (
         <p role="alert">

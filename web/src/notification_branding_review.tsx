@@ -117,9 +117,7 @@ export function BrandingChangeConfirmation({
       <dt>New sender</dt><dd>{reviewed.changed.sender_display_name}</dd>
       <dt>System logo (unchanged)</dt><dd><code>{reviewed.saved.logo_asset}</code></dd>
     </dl>
-    <p>A current administrator-scoped GET precedes one PUT. This cannot
-      prevent another administrator changing branding between read and PUT;
-      server-side CAS remains separately required for atomic conflict handling.</p>
+    <p>If another administrator changes the branding first, yours is refused and nothing is saved.</p>
     {!valid&&<p role="alert">Saved branding or selected new values changed.
       Review the current values again.</p>}
     <div className="grant-actions">

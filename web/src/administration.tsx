@@ -531,14 +531,14 @@ export function Administration({ user }: { user: User }) {
             <Alert tone="warning" title="Reconcile attempted account changes">
               A disable request was attempted for {accountDisableAttempts.length}
               {' '}account(s). Review current account and audit records before
-              another action. An ambiguous POST is never retried automatically.
+              another action. An uncertain attempt is never repeated automatically.
             </Alert>
           ) : null}
           <AccountRecovery user={user} revision={accounts.map((item) => item.id + item.status).join()}
             onChanged={() => { attemptedAccountIds.current.clear(); setAccountDisableAttempts([]); void load(); }} />
           <Card
             title="Create local account"
-            description="Only Grant administrators may create users. Review the exact account and role before the one privileged POST. No default credentials are supplied."
+            description="Only Grant administrators may create users. Check the account and its role before creating it. There is no default password."
           >
             <Form
               busy={task.busy || accountCreateAttempted}
@@ -612,7 +612,7 @@ export function Administration({ user }: { user: User }) {
               <Alert tone="warning" title="Reconcile the account creation attempt">
                 A create request was attempted or acknowledged. Inspect saved
                 accounts and the administrator audit before preparing a new
-                user; do not automatically repeat an ambiguous POST.
+                user; do not repeat an uncertain attempt.
               </Alert>
             ) : null}
           </Card>

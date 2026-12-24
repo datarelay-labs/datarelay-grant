@@ -378,10 +378,10 @@ export function Integrations() {
    title="Reconcile connection change before another attempt">
    {creationGate.current.blocked()
      ? (creationNeedsRefresh
-       ? 'A connection registration POST may already have committed. No automatic retry is allowed.'
+       ? 'The connection may already have been registered. It is not registered again automatically.'
        : 'Connection registration requires a fresh saved-connections read.')
      : (testNeedsRefresh
-       ? 'A diagnostic webhook POST may have been accepted; it will not be retried automatically.'
+       ? 'The test message may have been accepted. It is not sent again automatically.'
        : 'The previous connection test needs a fresh saved-connections read.')}
    <Button variant="secondary" disabled={task.busy}
      onClick={()=>void task.run(refreshConnections)}>
@@ -407,7 +407,7 @@ export function Integrations() {
   <Card title="Add integration">
     <p>1. Define a registered connection and select its explicit email
       decision verification minimum. 2. Review the destination origin,
-      credential presence and assurance level. 3. Confirm one creation POST.
+      credential presence and assurance level. 3. Confirm to create it.
       Registration is not a connection test or approval.</p>
     <Form busy={task.busy || creationGate.current.blocked()} onSubmit={reviewCreation}
       label="Review connection registration">
@@ -439,7 +439,7 @@ export function Integrations() {
       <TextField label="Registered callback URL" type="url" required
         maxLength={2048} value={url}
         onChange={(e)=>{setUrl(e.target.value);editRegistration();}}
-        hint="The server enforces installation-approved destinations. HTTPS outside loopback development."/>
+        hint="Only addresses that the server operator has listed in callback_urls are accepted. HTTPS is required."/>
       <TextArea label="Callback headers (JSON; stored encrypted)" value={headers}
         onChange={(value)=>{setHeaders(value);editRegistration();}}/>
       <TextField label="Optional callback HMAC secret" type="password"
@@ -497,7 +497,7 @@ export function Integrations() {
     {issueGate.current.blocked()&&
       <Alert tone="warning" title="Reconcile credential issuance">
         {issueNeedsRefresh
-          ? 'A scoped credential creation POST may have committed. Never retry it automatically.'
+          ? 'The credential may already have been created. It is not created again automatically.'
           : 'This credential creation needs a fresh role-scoped history read.'}
         {' '}Select the original integration
         {' '}{issueGate.current.attemptedFor()} and explicitly refresh saved
@@ -630,7 +630,7 @@ export function CredentialList({integrations,handoff=null}:{
    {revokeGuard.current.blocked() &&
      <Alert tone="warning" title="Reconcile credential revocation">
        {needsReconciliation
-         ? 'A credential revocation POST may already have succeeded. No automatic retry.'
+         ? 'The credential may already have been revoked. It is not tried again automatically.'
          : 'A previous credential revocation needs an explicit saved-token refresh.'}
        {' '}Return to the originally selected integration
        {' '}{revokeGuard.current.attemptedFor()} and refresh its credentials

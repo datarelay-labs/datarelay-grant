@@ -97,7 +97,7 @@ export function EmailPublicationPanel({template,draftSignature,dirty,previewCurr
   try{
    const row=(await api<NotificationTemplateSet[]>('/notification-template-sets')).find(item=>item.id===template.id);
    if(!row||!guard.current.observe(row))throw Error('PUBLICATION_OUTCOME_STILL_UNCONFIRMED');
-   onPublished(row);setNotice('Current saved state refreshed. Inspect version history before a new publication. The previous POST was not retried.');setVersions(null);
+   onPublished(row);setNotice('Current saved state refreshed. Inspect version history before a new publication. The previous attempt was not repeated.');setVersions(null);
   }catch(error){setError(errorText(error));}finally{setBusy(false);}
  }
  return <section className="grant-email-publication-panel" aria-label="Email publication and history">
@@ -108,7 +108,7 @@ export function EmailPublicationPanel({template,draftSignature,dirty,previewCurr
   {error&&<Alert tone="critical" title="Publication was not confirmed">{error}</Alert>}
   {notice&&<Alert tone="success" title={notice}/>}
   {guard.current.blocked()&&<Alert tone="warning" title="Publication outcome needs reconciliation">
-   A publication POST was attempted. It will not be retried automatically. Refresh until the saved revision can establish the current outcome.
+   Publishing was attempted. It will not be retried automatically. Refresh until the saved revision can establish the current outcome.
    <Button type="button" variant="secondary" disabled={busy} onClick={()=>void reconcile()}>Refresh publication state</Button>
   </Alert>}
   {versions&&<section aria-label="Published version history"><h3>Published versions</h3>

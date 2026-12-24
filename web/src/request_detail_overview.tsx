@@ -31,7 +31,7 @@ export function RequestDetailOverview({
       <RequestActionSummary row={row} canReplace={canReplace} navigate={navigate} />
       <Card
         title="Decision status and deadline"
-        description="Current server-projected approval progress and assignment. Approval, delivery and external execution remain separate."
+        description="Current approval progress and who must act. Approval, delivery and external execution remain separate."
       >
         <RequestWorkflowGuide row={row} />
         <RequestGrantScope row={row} />

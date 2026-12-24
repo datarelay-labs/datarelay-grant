@@ -94,12 +94,12 @@ export function IssuedCredentialHandoffNotice({handoff}:{
       : handoff.expectedCredentialId
         ? <p>Credential <code>{handoff.expectedCredentialId}</code> is
             {' '}not yet verified in saved credentials. Do not assume its
-            absence means the issue POST failed or issue another token
+            absence means issuing failed or issue another token
             automatically. Refresh the original integration again.</p>
         : <p>There was no issuance receipt for an exact token ID. Inspect
             the current saved list for this integration before reviewing
             any separate issuance. A successful GET cannot prove an
-            ambiguous POST failed.</p>}
+            uncertain attempt failed.</p>}
   </Alert>;
 }
 

@@ -123,7 +123,7 @@ describe('G10A administrator-owned integration verification minimum', () => {
     expect(html).not.toContain('Confirm lower verification minimum');
     expect(html).not.toContain('type="checkbox"');
     expect(html).toContain('fresh signed-in Grant TOTP');
-    expect(html).toContain('not complete');
+    expect(html).toContain('verified code from an authenticator app');
   });
 
   it('refuses disabled integration edits and never invents a minimum', () => {

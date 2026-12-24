@@ -156,6 +156,8 @@ class IntegrationVerificationPolicy(Input):
         "EMAIL_PIN", "EMAIL_PIN_PLUS_OTP", "EMAIL_PIN_PLUS_MFA"
     ]
     reason: str = Field(min_length=5, max_length=1000)
+    # What the administrator saw; the change is refused when it is no longer true.
+    expected_minimum: str | None = Field(default=None, max_length=40)
 
 
 class EmailTemplate(Input):
@@ -268,6 +270,9 @@ class NotificationTestSend(NotificationPreview):
 class NotificationBrandingUpdate(Input):
     brand_name: str = Field(min_length=1, max_length=100)
     sender_display_name: str = Field(min_length=1, max_length=100)
+    # What the administrator saw; the change is refused when it is no longer true.
+    expected_brand_name: str | None = Field(default=None, max_length=100)
+    expected_sender_display_name: str | None = Field(default=None, max_length=100)
 
     @field_validator("brand_name", "sender_display_name")
     @classmethod

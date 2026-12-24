@@ -42,7 +42,7 @@ export function AdminFirstRunSetup({
       <li><span className="grant-admin-setup-num" aria-hidden="true">02</span>
         <div className="grant-admin-setup-step">
           <strong>Create approver groups</strong>
-          <small>{status(enabledApproverGroups, 'enabled approver groups', 'enabled approver group')} — reusable routing groups</small>
+          <small>{status(enabledApproverGroups, 'enabled approver groups', 'enabled approver group')} — optional; needed when several people decide</small>
           <a href="/approvers">Manage approver groups <span aria-hidden="true">→</span></a>
         </div>
       </li>
@@ -60,7 +60,7 @@ export function AdminFirstRunSetup({
               {status(savedTemplateSets, 'template sets', 'template set')}
               {' · '}{status(publishedTemplateSets, 'enabled published template sets', 'enabled published template set')}
             </> : 'Checking saved setup and publication status'}
-            {' — '}save, preview, then Review &amp; publish and Confirm publication before policy testing. A saved draft is not published.</small>
+            {' — '}optional; the built-in messages work without any. A template set of your own must be published before a policy can use it.</small>
           <a href="/notifications">Manage notification templates <span aria-hidden="true">→</span></a>
         </div>
       </li>

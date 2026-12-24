@@ -540,7 +540,7 @@ export function RequestDetail({ id, user, navigate }: { id: string; user: User; 
      setPendingResend(null);
      task.setNotice(acknowledged
        ? 'Approval routing was acknowledged by the server, but current details could not be read. Refresh before another routing change. This did not execute the action.'
-       : 'Routing POST response could not be verified for the reviewed request. Do not retry automatically. Refresh and inspect the request history before any new routing change.');
+       : 'The change of approvers could not be verified for this request. Do not repeat it. Refresh and inspect the request history before any new routing change.');
    }}
  />}
  <RequestExecutionReport row={row} />

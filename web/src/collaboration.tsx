@@ -188,7 +188,7 @@ export function RequestCollaboration({
   return <Card title="Request collaboration" description="An immutable discussion around the exact requested action. Questions and comments are not approvals.">
     {task.feedback}
     {needsFreshRead && <Alert tone="warning" title="Refresh request before another message">
-      A collaboration message POST was attempted. Its outcome could be uncertain;
+      Sending the message was attempted, but its outcome is uncertain;
       inspect the current request instead of sending the same message again.
       <Button variant="secondary" disabled={task.busy}
         onClick={() => void task.run(refreshAfterUncertainMessage)}>Refresh collaboration</Button>

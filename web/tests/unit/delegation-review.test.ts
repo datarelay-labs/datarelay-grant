@@ -36,9 +36,9 @@ describe('P0 delegated-approval task-first exact human Review → Confirm',()=>{
     expect(confirmed.title).toContain('confirmed');
     expect(confirmed.message).toContain('server confirmed');
     expect(confirmed.message).toContain('Refresh');
-    expect(confirmed.message).not.toContain('may have committed');
+    expect(confirmed.message).not.toContain('may already have been created');
     const uncertain=delegationReconciliationCopy(false,true);
-    expect(uncertain.message).toContain('may have committed');
+    expect(uncertain.message).toContain('may already have been created');
     expect(uncertain.title).toContain('Reconcile');
     const onlySubmitted=delegationReconciliationCopy(false,false);
     expect(onlySubmitted.message).toContain('submitted');

@@ -67,8 +67,10 @@ def main():
             "This does not create users or a database."
         ),
     )
-    init.add_argument("--origin", default="http://127.0.0.1:8794")
-    init.add_argument("--dev", action="store_true")
+    init.add_argument("--origin", default="http://127.0.0.1:8794",
+                      help="Public address of this installation, https://... (default: %(default)s)")
+    init.add_argument("--dev", action="store_true",
+                      help="Trial on this computer only: allow an http:// address on loopback")
     init.add_argument(
         "--listen-port", type=int, default=0,
         help="Loopback port when it must differ from the port in --origin")
@@ -82,7 +84,8 @@ def main():
     )
     user.add_argument("--username", required=True)
     user.add_argument("--email", required=True)
-    user.add_argument("--role", choices=["admin", "member"], default="member")
+    user.add_argument("--role", choices=["admin", "member"], default="member",
+                      help="admin sets up Grant; member submits and approves (default: %(default)s)")
     sub.add_parser(
         "serve",
         help="Serve Grant on the configured loopback port",
@@ -180,6 +183,7 @@ def main():
         except OSError:
             raise SystemExit("INIT_REFUSED: Unable to create protected configuration") from None
         print("Configuration created. No users, integrations or external credentials created.")
+        print("Next: create the first administrator with user-add --role admin, then serve.")
         return
     try:
         settings = Settings.load(config)
@@ -196,6 +200,10 @@ def main():
     # Inspection and pre-upgrade backup may NOT bootstrap a missing database or
     # silently migrate old authorization state before a protected snapshot.
     if args.command == "check":
+        if not settings.database.exists():
+            raise SystemExit(
+                "CHECK_REFUSED: Installation database is missing or not a regular file. For a new "
+                "installation, create the first administrator with user-add --role admin")
         try:
             version, paused = Database.inspect_existing(settings.database)
         except (ValueError, OSError, sqlite3.DatabaseError) as exc:

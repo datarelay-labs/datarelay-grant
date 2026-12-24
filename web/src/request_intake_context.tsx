@@ -113,7 +113,7 @@ export function RequestCreationReconciliationNotice({
 }) {
   return (
     <Alert tone="warning" title="Request creation outcome needs reconciliation">
-      A request creation POST was attempted. Its response may be missing,
+      Creating the request was attempted. The answer may be missing,
       so this confirmation will not retry it. Inspect your submitted requests
       before starting a different request.
       <div className="grant-actions">

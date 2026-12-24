@@ -45,7 +45,7 @@ test('first-run admin setup publishes a reusable approval request for another ac
     await expect(admin.getByRole('heading', {
       name: 'Configure once, reuse on every request',
     })).toBeVisible();
-    await expect(admin.getByText('A saved draft is not published.', { exact: false })).toBeVisible();
+    await expect(admin.getByText('must be published before a policy can use it', { exact: false })).toBeVisible();
 
     // The first user-management destination must be discoverable, not guessed.
     await admin.getByRole('link', { name: /Open user management/ }).click();

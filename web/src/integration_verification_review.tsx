@@ -139,8 +139,7 @@ export function IntegrationVerificationConfirmation({
     {reviewed.reduction&&<p role="alert"><strong>Lower security floor.</strong>
       The same mailbox PIN and email OTP are not independent MFA.
       Confirm the impact on future requests before saving.</p>}
-    <p>A fresh saved integration GET precedes a single server-authorized PUT.
-      This is not server-side two-administrator atomic CAS.</p>
+    <p>If another administrator changes this setting first, yours is refused and nothing is saved.</p>
     {!valid&&<p role="alert">Selection, current saved minimum or
       change reason changed. Review current values again.</p>}
     <div className="grant-actions">

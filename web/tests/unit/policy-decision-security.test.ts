@@ -178,8 +178,8 @@ describe('G10A policy-denial/verification/TTL integration contracts', () => {
 
   it('does not falsely imply unsupported SSO/provider or completed user E2E', () => {
     const markup = html(readDecisionSecurity());
-    expect(markup).toContain('not exposed by this server');
-    expect(markup).toContain('still pending');
+    expect(markup).toContain('not known until an integration is selected');
+    expect(markup).toContain('are NOT MFA');
     expect(markup).toContain('original request');
     expect(markup).toContain('install');
   });

@@ -671,5 +671,6 @@ pre {
   #root button, #root select { min-height: 2.75rem; }
 }
 
-.grant-review-panel { scroll-margin-block: 5rem; }
+/* The shared alert reserves a narrow first column for an icon; a review has none. */
+.grant-review-panel { display: block; scroll-margin-block: 5rem; }
 .grant-review-panel h3 { margin: 0; font-size: inherit; }

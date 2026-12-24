@@ -37,11 +37,11 @@ describe('P0 competitor-derived approver group list-to-detail administration', (
     expect(confirmed.title).toContain('confirmed');
     expect(confirmed.message).toContain('server confirmed');
     expect(confirmed.message).toContain('Refresh saved groups');
-    expect(confirmed.message).not.toContain('may already have succeeded');
+    expect(confirmed.message).not.toContain('may already have been saved');
     expect(confirmed.message).not.toContain('was submitted');
     const uncertain = approverGroupReconciliationCopy(false, true);
     expect(uncertain.title).toContain('Reconcile');
-    expect(uncertain.message).toContain('may already have succeeded');
+    expect(uncertain.message).toContain('may already have been saved');
     const submitted = approverGroupReconciliationCopy(false, false);
     expect(submitted.message).toContain('was submitted');
     expect(submitted.message).not.toContain('server confirmed');

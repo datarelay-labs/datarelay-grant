@@ -145,8 +145,7 @@ export function IntegrationMinimumEditor({
       {selectedMode === 'EMAIL_PIN_PLUS_MFA' ? (
         <p>
           Fresh MFA needs a signed-in, enabled Grant account with a newly
-          verified TOTP. The loginless decision Web screen and direct-user
-          E2E are not complete.
+          verified code from an authenticator app.
         </p>
       ) : null}
       <Button
@@ -233,7 +232,7 @@ export function IntegrationVerificationManagement({
         ()=>api<Integration[]>('/integrations'),
         (id,exact)=>api<IntegrationVerificationReceipt>(
           '/integrations/'+encodeURIComponent(id)+'/decision-verification',
-          'PUT',exact),
+          'PUT',{...exact,expected_minimum:intent.previousMinimum}),
         ()=>selectedRef.current===intent.integrationId,
       );
       if(!receipt||selectedRef.current!==intent.integrationId)return;
@@ -317,11 +316,10 @@ export function IntegrationVerificationManagement({
       {guard.current.blocked()&&<Alert tone="warning"
         title="Reconcile verification minimum change">
         {reconcileRequired
-          ? 'A verification minimum PUT may already have committed. Do not retry automatically.'
+          ? 'The verification minimum may already have been saved. It is not saved again automatically.'
           : 'An earlier verification minimum update still needs a current saved-state check.'}
         {' '}Select the originally changed integration
         {' '}{guard.current.attemptedFor()} and refresh its saved minimum.
-        This client review does not supply server-side two-admin CAS.
         <Button variant="secondary" disabled={task.busy||
           selectedRef.current!==guard.current.attemptedFor()}
           onClick={()=>void task.run(refreshAttempt)}>

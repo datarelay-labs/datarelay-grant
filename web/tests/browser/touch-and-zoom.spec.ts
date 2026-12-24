@@ -76,3 +76,31 @@ test('every page works on a touch screen and at 200% and 400% zoom', async ({ br
     await view.context().close();
   }
 });
+
+test('the review before a decision shows each value on one readable line', async ({ browser, request, baseURL }) => {
+  const f = fixture();
+  const created = await request.post('/api/v1/requests', {
+    headers: { authorization: 'Bearer ' + f.token },
+    data: {
+      external_id: crypto.randomUUID(), profile_id: f.profile_id, title: 'Restart payment service', reason: 'Memory leak',
+      source: {}, action: { kind: 'test.operation', target: 'payments-3', parameters: { mode: 'rolling' } },
+    },
+  });
+  expect(created.status()).toBe(202);
+  const page = await signedIn(browser, { viewport: { width: 1280, height: 800 } }, baseURL!);
+  await page.goto('/requests/' + (await created.json()).id);
+  await page.getByLabel('Username', { exact: true }).fill('approver');
+  await page.getByLabel('Password', { exact: true }).fill(f.password);
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  const review = page.getByRole('region', { name: 'Review exact human decision' });
+  await expect(review).toBeFocused();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const value of ['APPROVED', 'test.operation', 'payments-3']) {
+      const box = await review.getByText(value, { exact: true }).boundingBox();
+      expect(box!.height, `${value} at ${width}`).toBeLessThan(30);
+    }
+  }
+  await page.context().close();
+});

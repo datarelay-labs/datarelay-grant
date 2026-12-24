@@ -866,7 +866,9 @@ export function Notifications() {
       const result=await submitReviewedBrandingSave(intent,
         brandingSaveGuard.current,
         ()=>api<NotificationBranding>('/notification-branding'),
-        (exact)=>api<NotificationBranding>('/notification-branding','PUT',exact),
+        (exact)=>api<NotificationBranding>('/notification-branding','PUT',{...exact,
+          expected_brand_name:intent.saved.brand_name,
+          expected_sender_display_name:intent.saved.sender_display_name}),
         ()=>activeViewRef.current==='branding');
       if(!result||activeViewRef.current!=='branding')return;
       setBranding(result);
@@ -1035,7 +1037,7 @@ export function Notifications() {
             {templateSaveGuard.current.blocked()&&<Alert tone="warning"
               title="Reconcile saved template set">
               {templateNeedsRefresh
-                ? 'A template create/update POST or PUT may already have committed. Never retry it automatically.'
+                ? 'The template may already have been saved. It is not saved again automatically.'
                 : 'The prior template save still needs an explicit saved-state read.'}
               {' '}Return to the originally attempted set and refresh its metadata.
               Another administrator could have changed it. The server enforces the expected saved revision.
@@ -1136,7 +1138,7 @@ export function Notifications() {
               {testSendNeedsRefresh && (
                 <Alert tone="warning" title="Test email outcome requires reconciliation">
                   A test email may have been sent to your registered admin mailbox.
-                  Inspect your mailbox before a new test; an ambiguous SMTP POST
+                  Inspect your mailbox before a new test; an uncertain test mail
                   is never retried automatically.
                   <Button variant="secondary" disabled={task.busy}
                     onClick={() => void task.run(refreshAfterTestSend)}>
@@ -1196,10 +1198,9 @@ export function Notifications() {
           {brandingSaveGuard.current.blocked()&&
             <Alert tone="warning" title="Reconcile notification branding update">
               {brandingNeedsRefresh
-                ? 'A branding PUT may have committed. Never retry it automatically.'
+                ? 'The branding may already have been saved. It is not saved again automatically.'
                 : 'A previous branding update requires a fresh saved-state check.'}
               {' '}Inspect the saved sender identity before any new change.
-              This client review does not provide backend multi-admin CAS.
               <Button variant="secondary" disabled={task.busy}
                 onClick={()=>{void task.run(refreshBranding);}}>
                 Refresh saved branding
