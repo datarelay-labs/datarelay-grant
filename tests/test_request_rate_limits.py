@@ -14,9 +14,10 @@ from fastapi.testclient import TestClient
 
 from grant import management_access
 from grant.app import create_app
+from grant.auth import Principal
 from grant.db import audit
 from grant.errors import GrantError
-from grant.models import ApproverGroup, Profile
+from grant.models import ApproverGroup, Intake, Profile
 
 HEALTH = "/api/v1/auth/session"
 
@@ -97,6 +98,73 @@ def test_writers_take_turns_in_the_order_they_arrived(env):
     for thread in threads:
         thread.join(timeout=10)
     assert order == list(range(12)) and not env.db.writers.waiting
+
+
+def test_two_people_read_at_once_and_a_writer_never_waits_for_them(env):
+    """More simultaneous readers only take computing time from whoever is writing."""
+    begun, leave = threading.Semaphore(0), threading.Event()
+
+    def read():
+        # Reading inside reading takes no second place.
+        with env.db.transaction(write=False), env.db.transaction(write=False):
+            begun.release()
+            leave.wait(10)
+
+    threads = [threading.Thread(target=read) for _ in range(5)]
+    for thread in threads:
+        thread.start()
+    assert begun.acquire(timeout=5) and begun.acquire(timeout=5)
+    assert not begun.acquire(timeout=0.2)
+    with env.db.transaction(), env.db.transaction(write=False):
+        pass
+    leave.set()
+    for thread in threads:
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+
+
+def test_the_running_service_reuses_connections_and_never_an_unfinished_one(env, monkeypatch):
+    connect, opened = env.db.connect, []
+    monkeypatch.setattr(env.db, "connect", lambda: opened.append(1) or connect())
+    with env.db.kept_open():
+        for _ in range(5):
+            with env.db.transaction() as conn:
+                conn.execute("UPDATE runtime SET value='0' WHERE key='paused'")
+        with pytest.raises(RuntimeError), env.db.transaction() as conn:
+            conn.execute("UPDATE runtime SET value='1' WHERE key='paused'")
+            raise RuntimeError
+        with env.db.transaction() as conn, env.db.transaction(write=False) as other:
+            assert conn is not other
+            assert other.execute("SELECT value FROM runtime WHERE key='paused'").fetchone()[0] == "0"
+        assert len(opened) == 2
+    with env.db.transaction(write=False):
+        pass
+    assert len(opened) == 3 and env.db.idle is None
+
+
+def test_a_page_of_requests_needs_as_many_queries_as_one_request(env, monkeypatch):
+    requester, approver = (Principal(env.users[name]["id"], "human", "member")
+                           for name in ("requester", "approver"))
+    connect, statements = env.db.connect, []
+
+    def traced():
+        conn = connect()
+        conn.set_trace_callback(statements.append)
+        return conn
+
+    monkeypatch.setattr(env.db, "connect", traced)
+
+    def queries():
+        statements.clear()
+        rows = env.core.list_requests(approver, view="needs")
+        return len(rows), len(statements)
+
+    env.core.create_request(requester, Intake(**env.intake()))
+    one = queries()
+    for number in range(12):
+        env.core.create_request(requester, Intake(**env.intake(external_id=f"more-{number}")))
+    many = queries()
+    assert (one[0], many[0]) == (1, 13) and many[1] <= one[1]
 
 
 def test_a_database_that_stays_busy_is_reported_as_temporary(env, monkeypatch):

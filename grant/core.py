@@ -57,6 +57,7 @@ from .policy import (
     version_view,
 )
 from .policy import history as policy_versions
+from .request_records import RequestRecords, delegators
 
 
 def bounded_json(value: Any, depth: int = 0) -> None:
@@ -122,18 +123,6 @@ VIEW_CONDITIONS = {
     "ops_delivery_failed": _FAILED_DELIVERY,
     "ops_decided": "requests.decision_at IS NOT NULL",
 }
-
-
-def requested_by(conn: sqlite3.Connection, row: sqlite3.Row) -> str:
-    """Name the person or the connected system that submitted this request."""
-    person = conn.execute(
-        "SELECT username FROM users WHERE id=?", (row["requester_id"],)
-    ).fetchone()
-    if person:
-        return person["username"]
-    return conn.execute(
-        "SELECT name FROM integrations WHERE id=?", (row["integration_id"],)
-    ).fetchone()["name"] + " (connected system)"
 
 
 class Core:
@@ -907,18 +896,7 @@ class Core:
     def _delegated_from(conn: sqlite3.Connection, actor_id: str, members: list[str], now: float) -> str | None:
         if actor_id in members:
             return actor_id
-        rows = conn.execute(
-            """SELECT d.delegator_id FROM delegations d
-               JOIN users original ON original.id=d.delegator_id AND original.enabled=1
-               WHERE d.substitute_id=? AND d.revoked_at IS NULL
-                 AND d.starts_at<=? AND d.ends_at>?
-               ORDER BY d.created_at DESC""",
-            (actor_id, now, now),
-        ).fetchall()
-        return next(
-            (row["delegator_id"] for row in rows if row["delegator_id"] in members),
-            None,
-        )
+        return next((name for name in delegators(conn, actor_id, now) if name in members), None)
 
     def configure_escalation(self, actor: Principal, ident: str, body: Escalation) -> dict:
         actor.require_admin()
@@ -1518,14 +1496,20 @@ class Core:
             return snapshot(row, branding=branding)
         return snapshot(None, branding=branding)
 
-    def _visible(self, conn: sqlite3.Connection, row: sqlite3.Row, actor: Principal) -> None:
+    def _visible(
+        self, conn: sqlite3.Connection, row: sqlite3.Row, actor: Principal,
+        records: RequestRecords | None = None,
+    ) -> None:
         if actor.kind == "integration":
             if row["integration_id"] != actor.integration_id:
                 raise GrantError("REQUEST_NOT_FOUND", 404)
         elif actor.role != "admin":
-            plan = json.loads(row["approval_plan"] or "{}")
-            members = plan.get("members", [row["approver_id"]])
-            if actor.id != row["requester_id"] and not self._delegated_from(conn, actor.id, members, time.time()):
+            if actor.id == row["requester_id"]:
+                return
+            plan = (records.plans[row["id"]] if records else json.loads(row["approval_plan"] or "null")) or {}
+            members, now = plan.get("members", [row["approver_id"]]), time.time()
+            if not (records.represented(actor.id, members, now) if records
+                    else self._delegated_from(conn, actor.id, members, now)):
                 raise GrantError("REQUEST_NOT_FOUND", 404)
 
     def _load(
@@ -1668,27 +1652,20 @@ class Core:
         with self.db.transaction() as conn:
             require_current_authority(conn, actor, "request:create")
 
-            if actor.kind == "integration":
-                existing = conn.execute(
-                    "SELECT * FROM requests WHERE integration_id=? AND external_id=?",
-                    (actor.integration_id, body.external_id),
-                ).fetchone()
-            else:
-                selected_profile = conn.execute(
-                    "SELECT integration_id FROM profiles WHERE id=?", (body.profile_id,)
-                ).fetchone()
-                if not selected_profile:
-                    raise GrantError("PROFILE_NOT_FOUND", 404)
-                expected_active = active_version(conn, body.profile_id)
-                idempotency_integration_id = (
-                    expected_active["integration_id"]
-                    if expected_active
-                    else selected_profile["integration_id"]
-                )
-                existing = conn.execute(
-                    "SELECT * FROM requests WHERE integration_id=? AND external_id=?",
-                    (idempotency_integration_id, body.external_id),
-                ).fetchone()
+            selected_profile = conn.execute(
+                "SELECT integration_id FROM profiles WHERE id=?", (body.profile_id,)
+            ).fetchone()
+            if not selected_profile and actor.kind != "integration":
+                raise GrantError("PROFILE_NOT_FOUND", 404)
+            expected_active = active_version(conn, body.profile_id)
+            integration_id = (
+                actor.integration_id if actor.kind == "integration"
+                else (expected_active or selected_profile)["integration_id"]
+            )
+            existing = conn.execute(
+                "SELECT * FROM requests WHERE integration_id=? AND external_id=?",
+                (integration_id, body.external_id),
+            ).fetchone()
             if existing:
                 self._visible(conn, existing, actor)
                 if (
@@ -1704,18 +1681,8 @@ class Core:
             if is_grant_feedback(body.source):
                 raise GrantError("OUTCOME_FEEDBACK_LOOP", 422)
 
-            selected_profile = conn.execute(
-                "SELECT id,integration_id FROM profiles WHERE id=?", (body.profile_id,)
-            ).fetchone()
             if not selected_profile:
                 raise GrantError("PROFILE_NOT_FOUND", 404)
-            expected_active = active_version(conn, body.profile_id)
-            if actor.kind == "integration":
-                integration_id = actor.integration_id
-            elif expected_active:
-                integration_id = expected_active["integration_id"]
-            else:
-                integration_id = selected_profile["integration_id"]
 
             integration = conn.execute(
                 "SELECT enabled,tenant,decision_verification_minimum FROM integrations WHERE id=?",
@@ -1843,13 +1810,15 @@ class Core:
 
     @classmethod
     def _viewer_assignment(
-        cls, conn: sqlite3.Connection, row: sqlite3.Row, actor: Principal, now: float
+        cls, conn: sqlite3.Connection, row: sqlite3.Row, actor: Principal, now: float,
+        records: RequestRecords | None = None,
     ) -> dict:
         if actor.kind != "human":
             return {"viewer_assigned": False, "viewer_can_decide": False, "viewer_delegated_for": None}
-        plan = json.loads(row["approval_plan"] or "{}")
+        records = records or RequestRecords(conn, [row])
+        plan = records.plans[row["id"]] or {}
         members = plan.get("members", [row["approver_id"]])
-        represented = cls._delegated_from(conn, actor.id, members, now)
+        represented = records.represented(actor.id, members, now)
         assigned = bool(represented) and actor.id != row["requester_id"]
         can_decide = (
             assigned
@@ -1860,10 +1829,7 @@ class Core:
         if can_decide:
             decisions = {
                 decision["actor_id"]: decision["decision"]
-                for decision in conn.execute(
-                    "SELECT actor_id,decision FROM request_decisions WHERE request_id=?",
-                    (row["id"],),
-                ).fetchall()
+                for decision in records.decisions[row["id"]]
             }
             if decisions.get(represented) in ("APPROVED", "DENIED"):
                 can_decide = False
@@ -1887,10 +1853,10 @@ class Core:
         with self.db.transaction(write=False) as conn:
             require_current_authority(conn, actor, required_scope)
             row = self._load(conn, ident, actor)
-            now = time.time()
+            records = RequestRecords(conn, [row])
             return {
-                **self._project(conn, row),
-                **self._viewer_assignment(conn, row, actor, now),
+                **self._project(conn, row, records=records),
+                **self._viewer_assignment(conn, row, actor, time.time(), records),
             }
 
     def compare_replacement(self, actor: Principal, ident: str) -> dict:
@@ -2154,7 +2120,7 @@ class Core:
             )
             args.extend([f"%{term}%", f"%{term}%"])
 
-        query = "SELECT requests.* FROM requests"
+        query = "SELECT requests.id FROM requests"
         if clauses:
             query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY requests.created_at DESC, requests.id DESC LIMIT ? OFFSET ?"
@@ -2229,28 +2195,35 @@ class Core:
         result: list[dict] = []
         matched = 0
         cursor = 0
-        chunk = max(100, min(200, limit * 2))
+        chunk = 100
         with self.db.transaction(write=False) as conn:
             require_current_authority(
                 conn, actor, "request:read" if actor.kind == "integration" else ""
             )
             # Streaming bounded fetches keep page results correct even when
             # viewer/delegation/outbox filters are computed after SQL predicates.
+            # Rows are large, so only the page itself is read, not every row that is sorted.
+            columns = ",".join(
+                name for name, *_ in conn.execute("SELECT * FROM requests LIMIT 0").description
+                if name != "mail_template")
+            query = (f"SELECT {columns} FROM requests WHERE id IN ({query})"
+                     " ORDER BY created_at DESC, id DESC")
             while len(result) < limit:
                 page = conn.execute(query, (*args, chunk, cursor)).fetchall()
                 if not page:
                     break
                 cursor += len(page)
+                records = RequestRecords(conn, page)
                 for source in page:
                     try:
-                        self._visible(conn, source, actor)
+                        self._visible(conn, source, actor, records)
                     except GrantError as exc:
                         if exc.code == "REQUEST_NOT_FOUND":
                             continue
                         raise
                     item = {
-                        **self._project(conn, source, detail=False),
-                        **self._viewer_assignment(conn, source, actor, now),
+                        **self._project(conn, source, detail=False, records=records),
+                        **self._viewer_assignment(conn, source, actor, now, records),
                     }
                     if not included(item):
                         continue
@@ -2760,10 +2733,15 @@ class Core:
                             {"mail_queued": False}, now,
                         )
 
-    def _project(self, conn: sqlite3.Connection, row: sqlite3.Row, detail: bool = True) -> dict:
+    def _project(
+        self, conn: sqlite3.Connection, row: sqlite3.Row, detail: bool = True,
+        records: RequestRecords | None = None,
+    ) -> dict:
+        records = records or RequestRecords(conn, [row])
         out = dict(row)
-        for field in ("action", "source", "execution_result", "approval_plan"):
+        for field in ("action", "source", "execution_result"):
             out[field] = json.loads(out[field]) if out[field] else None
+        out["approval_plan"] = records.plans[row["id"]]
         for field in (
             "intake_hash",
             "next_reminder",
@@ -2772,23 +2750,9 @@ class Core:
             "mail_template",
         ):
             out.pop(field, None)
-        version = None
-        if out.get("profile_version_id"):
-            version_row = conn.execute(
-                "SELECT version FROM profile_versions WHERE id=?", (out["profile_version_id"],)
-            ).fetchone()
-            version = version_row["version"] if version_row else None
-        out["policy_version"] = version
-        out["requested_by"] = requested_by(conn, row)
-        out["decisions"] = [
-            dict(r)
-            for r in conn.execute(
-                """SELECT d.actor_id,u.username AS actor_name,d.decision,d.reason,d.decided_at
-                   FROM request_decisions d LEFT JOIN users u ON u.id=d.actor_id
-                   WHERE d.request_id=? ORDER BY d.decided_at,d.actor_id""",
-                (row["id"],),
-            ).fetchall()
-        ]
+        out["policy_version"] = records.versions.get(row["profile_version_id"])
+        out["requested_by"] = records.requested_by(row)
+        out["decisions"] = records.decisions[row["id"]]
         plan = out["approval_plan"] or {
             "mode": "SINGLE", "members": [row["approver_id"]], "required": 1,
         }
@@ -2819,22 +2783,6 @@ class Core:
             else:
                 waiting_on = "EXECUTION_RESULT"
         visible_waiting = waiting_members if waiting_on == "APPROVERS" else []
-        names = {}
-        if visible_waiting:
-            placeholders = ",".join("?" for _ in visible_waiting)
-            names = {
-                person["id"]: person["username"]
-                for person in conn.execute(
-                    f"SELECT id,username FROM users WHERE id IN ({placeholders})",
-                    visible_waiting,
-                ).fetchall()
-            }
-        group_name = None
-        if plan.get("group_id"):
-            group = conn.execute(
-                "SELECT name FROM approver_groups WHERE id=?", (plan["group_id"],)
-            ).fetchone()
-            group_name = group["name"] if group else None
         out["approval_progress"] = {
             "mode": plan.get("mode", "SINGLE"),
             "approved_count": approved_count,
@@ -2842,20 +2790,16 @@ class Core:
             "total_members": len(members),
             "waiting_approver_ids": visible_waiting,
             "waiting_approvers": [
-                {"id": member, "username": names.get(member, "Unavailable approver")}
+                {"id": member, "username": records.people.get(member, "Unavailable approver")}
                 for member in visible_waiting
             ],
-            "group_name": group_name,
+            "group_name": records.groups.get(plan.get("group_id")),
             "waiting_on": waiting_on,
         }
-        escalation = conn.execute(
-            """SELECT target_user_id,target_group_id,target_members,due_at,fired_at
-               FROM escalations WHERE request_id=?""",
-            (row["id"],),
-        ).fetchone()
+        escalation = next(iter(records.escalations[row["id"]]), None)
         out["escalation"] = (
             {
-                **dict(escalation),
+                **escalation,
                 "target_members": json.loads(escalation["target_members"] or "[]"),
             }
             if escalation
@@ -2869,13 +2813,7 @@ class Core:
                 or (escalation and escalation["due_at"] <= now)
             )
         )
-        deliveries = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT id,kind,revision,state,attempts,last_error,delivered_at FROM outbox WHERE request_id=? ORDER BY created_at,id",
-                (row["id"],),
-            ).fetchall()
-        ]
+        deliveries = records.deliveries[row["id"]]
         out["delivery_state"] = next(
             (d["state"] for d in reversed(deliveries) if d["kind"] == "webhook"), "NOT_SCHEDULED"
         )

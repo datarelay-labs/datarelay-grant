@@ -449,10 +449,10 @@ class DecisionLinks:
             item = conn.execute(
                 "SELECT * FROM requests WHERE id=?", (state["request_id"],),
             ).fetchone()
-            from .core import requested_by
+            from .request_records import RequestRecords
 
             effective_mode = current_required(conn, item)
-            requester = requested_by(conn, item)
+            requester = RequestRecords(conn, [item]).requested_by(item)
         action = json.loads(item["action"])
         return {
             "confirmation_token": context, "expires_in": CONFIRM_SECONDS,

@@ -22,6 +22,12 @@ from .schema_contract import SchemaContractError, verify_installation
 
 CURRENT_SCHEMA_VERSION = 16
 BUSY_SECONDS = 10
+# Python runs one thread at a time and shares that time among all that are ready. With
+# twenty inboxes loading at once, a submission got a twentieth of it while it held the
+# write lock, and everybody else who wanted to write waited as well. More readers than
+# this finish no sooner, they only take that share.
+READERS = 2
+IDLE_CONNECTIONS = 8
 
 
 def _ensure_private_database_path(path: Path) -> None:
@@ -403,6 +409,8 @@ def _verified_copy(
 class Database:
     def __init__(self, path: Path):
         self.path, self.writers = path, WriteQueue()
+        self.idle: deque[sqlite3.Connection] | None = None
+        self.readers, self.thread = threading.Semaphore(READERS), threading.local()
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         _ensure_private_database_path(path)
         with closing(self.connect()) as conn:
@@ -895,18 +903,56 @@ class Database:
         conn.execute("PRAGMA user_version=16")
 
     def connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.path), timeout=BUSY_SECONDS, isolation_level=None)
+        conn = sqlite3.connect(
+            str(self.path), timeout=BUSY_SECONDS, isolation_level=None, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         return conn
 
     @contextmanager
+    def kept_open(self) -> Iterator[None]:
+        """Reuse connections while the service runs.
+
+        A new connection reads the whole schema first, which took longer than most
+        queries. SQLite also copies its log into the database whenever the last one
+        closes; keeping some open avoids that after every single write.
+        """
+        idle = self.idle = deque()
+        try:
+            with self.transaction(write=False) as conn:
+                conn.execute("SELECT 1 FROM runtime LIMIT 1").fetchone()
+            yield
+        finally:
+            if self.idle is idle:
+                self.idle = None
+            for conn in idle:
+                conn.close()
+
+    @contextmanager
     def transaction(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
-        with self.writers.turn() if write else nullcontext():
-            yield from self._transaction(write)
+        nested = getattr(self.thread, "nested", False)
+        with self.writers.turn() if write else nullcontext() if nested else self._read_slot():
+            self.thread.nested = True
+            try:
+                yield from self._transaction(write)
+            finally:
+                self.thread.nested = nested
+
+    @contextmanager
+    def _read_slot(self) -> Iterator[None]:
+        if not self.readers.acquire(timeout=BUSY_SECONDS):
+            raise GrantError("DATABASE_BUSY", 503)
+        try:
+            yield
+        finally:
+            self.readers.release()
 
     def _transaction(self, write: bool) -> Iterator[sqlite3.Connection]:
-        conn = self.connect()
+        idle, reusable = self.idle, False
+        try:
+            conn = idle.pop() if idle else self.connect()
+        except IndexError:  # Another thread took the last one.
+            conn = self.connect()
         try:
             try:
                 conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
@@ -915,11 +961,16 @@ class Database:
                 raise GrantError("DATABASE_BUSY", 503) from exc
             yield conn
             conn.commit()
+            reusable = True
         except BaseException:
             conn.rollback()
+            reusable = True
             raise
         finally:
-            conn.close()
+            if reusable and idle is not None and idle is self.idle and len(idle) < IDLE_CONNECTIONS:
+                idle.append(conn)
+            else:
+                conn.close()
 
     @staticmethod
     def _require_existing(path: Path) -> None:

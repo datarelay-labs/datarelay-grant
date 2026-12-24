@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from contextlib import asynccontextmanager, closing
+from contextlib import asynccontextmanager
 from http import HTTPStatus
 from urllib.parse import urlsplit
 
@@ -103,10 +103,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app):
-        # SQLite copies its whole log into the database whenever the last connection
-        # closes. Keeping one open avoids that after every single write.
-        with closing(db.connect()) as held_open:
-            held_open.execute("SELECT 1 FROM runtime LIMIT 1").fetchone()
+        with db.kept_open():
             async with running():
                 yield
 
