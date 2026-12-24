@@ -154,10 +154,9 @@ class Auth:
         return {"id": user_id, "username": username, "email": email, "role": role}
 
     def login(self, username: str, password: str, address: object = None) -> tuple[str, bool]:
-        # In supported HTTPS deployments the direct peer is the loopback reverse proxy,
-        # not a trustworthy browser identity. Keep brute-force protection per account
-        # and use only a short, coarse installation-wide breaker for Argon2 load.
-        self.rate("login-installation", 120, 60)
+        # One address that keeps guessing must not stop everybody else from signing in.
+        # Without a verified address, one limit for the installation has to do.
+        self.rate(f"login-address:{address}" if address else "login-installation", 120, 60)
         self.rate("login-user:" + username.lower(), 15, 300)
         with self.db.transaction(write=False) as conn:
             row = conn.execute(

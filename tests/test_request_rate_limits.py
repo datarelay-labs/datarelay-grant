@@ -5,10 +5,14 @@ person. The limit therefore follows the verified client address or, without
 one, the presented credential.
 """
 
+import asyncio
+import sqlite3
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,6 +21,7 @@ from grant.app import create_app
 from grant.auth import Principal
 from grant.db import audit
 from grant.errors import GrantError
+from grant.limits import AT_WORK, Places
 from grant.models import ApproverGroup, Intake, Profile
 
 HEALTH = "/api/v1/auth/session"
@@ -63,6 +68,20 @@ def test_verified_addresses_have_separate_limits(quota, monkeypatch):
     assert TestClient(
         app, headers={"x-forwarded-for": "192.0.2.1"}, cookies={"grant_session": "new"},
     ).get(HEALTH).status_code == 429
+
+
+def test_one_address_that_guesses_passwords_does_not_stop_others_from_signing_in(env, monkeypatch):
+    monkeypatch.setattr(management_access, "_peer", lambda request: "127.0.0.1")
+    monkeypatch.setattr("grant.auth.verify_password", lambda _hash, password: password == env.password)
+    app = create_app(replace(env.settings, trust_proxy_client_address=True))
+
+    def sign_in(address, username, password):
+        return TestClient(app, headers={"x-forwarded-for": address}).post(
+            "/api/v1/auth/login", json={"username": username, "password": password}).status_code
+
+    guesses = [sign_in("192.0.2.1", f"nobody-{i}", "wrong") for i in range(121)]
+    assert guesses == [401] * 120 + [429]
+    assert sign_in("192.0.2.2", "approver", env.password) == 200
 
 
 def test_waiting_for_the_database_does_not_stop_unrelated_requests(env):
@@ -222,27 +241,93 @@ def test_writing_does_not_copy_the_whole_log_back_every_time(env):
     assert not log.exists()
 
 
-def test_a_mail_server_that_does_not_answer_keeps_nobody_else_waiting(env, monkeypatch):
-    monkeypatch.setattr("grant.app.REQUESTS_AT_WORK", 1)
-    asked, answer = threading.Event(), threading.Event()
+def signed_in(service, env):
+    login = service.post("/api/v1/auth/login", json={"username": "admin", "password": env.password})
+    return {"x-csrf-token": login.json()["csrf"]}
 
-    def silent(*_arguments):
+
+@pytest.mark.parametrize("waiting_for", ["mail server", "write lock", "audit export"])
+def test_requests_that_wait_keep_nobody_else_waiting(env, monkeypatch, waiting_for):
+    """More of them at once than places, and a person who only reads still gets an answer."""
+    asked, answer = threading.Event(), threading.Event()
+    lock = sqlite3.connect(env.db.path, isolation_level=None, check_same_thread=False)
+
+    def silent(*_arguments, **_options):
         asked.set()
         answer.wait(20)
+        return "[]"
 
     monkeypatch.setattr("grant.transport.send_email", silent)
+    monkeypatch.setattr("grant.admin.audit_export", silent)
     with TestClient(env.app) as service:
-        login = service.post("/api/v1/auth/login", json={"username": "admin", "password": env.password})
-        headers, results = {"x-csrf-token": login.json()["csrf"]}, []
-        mail = threading.Thread(target=lambda: results.append(
-            service.post("/api/v1/admin/mail-test", headers=headers).status_code))
-        mail.start()
-        assert asked.wait(5)
-        others = threading.Thread(target=lambda: results.append(service.get(HEALTH).status_code))
-        others.start()
-        others.join(5)
-        answered_meanwhile = list(results)
+        headers = signed_in(service, env)
+        if waiting_for == "write lock":
+            lock.execute("BEGIN IMMEDIATE")
+            asked.set()
+        call = {
+            "mail server": lambda: service.post("/api/v1/admin/mail-test", headers=headers),
+            "audit export": lambda: service.get("/api/v1/admin/audit/export"),
+            "write lock": lambda: service.post("/api/v1/auth/logout", headers=headers),
+        }[waiting_for]
+        with ThreadPoolExecutor(12) as pool:
+            stuck = [pool.submit(call) for _ in range(12)]
+            assert asked.wait(5)
+            time.sleep(0.3)
+            began = time.monotonic()
+            assert service.get("/api/v1/admin/health").status_code == 200
+            assert time.monotonic() - began < 3
+            assert not any(one.done() for one in stuck)
+            answer.set()
+            if lock.in_transaction:
+                lock.execute("ROLLBACK")
+            assert {one.result(30).status_code for one in stuck} <= {200, 204, 401, 403, 429}
+    lock.close()
+
+
+def test_waiting_for_a_place_has_an_end_and_starts_nothing(env, monkeypatch):
+    monkeypatch.setattr("grant.limits.WAIT_SECONDS", 0.2)
+    answer, started = threading.Event(), []
+
+    def silent(*_arguments, **_options):
+        started.append(1)
+        answer.wait(20)
+        return "[]"
+
+    monkeypatch.setattr("grant.admin.audit_export", silent)
+    with TestClient(env.app) as service, ThreadPoolExecutor(1) as pool:
+        signed_in(service, env)
+        first = pool.submit(service.get, "/api/v1/admin/audit/export")
+        while not started:
+            time.sleep(0.01)
+        refused = service.get("/api/v1/admin/audit/export")
+        assert refused.status_code == 503 and refused.json()["error"]["code"] == "DATABASE_BUSY"
+        assert len(started) == 1
         answer.set()
-        mail.join(10)
-        others.join(10)
-    assert answered_meanwhile == [200] and results == [200, 200]
+        assert first.result(10).status_code == 200
+        assert service.get("/api/v1/admin/audit/export").status_code == 200
+
+
+def test_places_are_given_in_order_of_arrival_and_one_is_left_to_readers():
+    async def run():
+        places, order = Places(), []
+
+        async def request(name, method, path, seconds):
+            async with places.taken(method, path):
+                order.append(name)
+                await anyio.sleep(seconds)
+
+        async with anyio.create_task_group() as group:
+            for number in range(AT_WORK):  # One more than may write at the same time.
+                group.start_soon(request, f"write {number}", "POST", "/api/v1/requests", 0.2)
+            await anyio.sleep(0.02)
+            assert places.at_work["write"] == AT_WORK - 1
+            for number in range(3):
+                group.start_soon(request, f"read {number}", "GET", "/api/v1/requests", 0.02)
+            await anyio.sleep(0.02)
+            left = asyncio.create_task(request("left", "GET", "/api/v1/requests", 0))
+            await asyncio.sleep(0)
+            left.cancel()  # Someone closes the page while waiting.
+        assert order[AT_WORK - 1:] == ["read 0", "read 1", "read 2", f"write {AT_WORK - 1}"]
+        assert not places.waiting and not any(places.at_work.values())
+
+    asyncio.run(run())

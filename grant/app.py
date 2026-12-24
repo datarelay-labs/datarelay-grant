@@ -9,7 +9,6 @@ from contextlib import asynccontextmanager
 from http import HTTPStatus
 from urllib.parse import urlsplit
 
-from anyio import to_thread
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -17,14 +16,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from . import __version__
 from .auth import Auth
 from .config import Settings
+from .configuration_portability_v2 import MAX_PACKAGE_BYTES
 from .core import Core
 from .db import Database
 from .errors import GrantError
-from .limits import CALLER_REQUESTS_PER_MINUTE, REQUESTS_AT_WORK, RequestCounter
+from .limits import CALLER_REQUESTS_PER_MINUTE, Places, RequestCounter
 from .management_access import client_address
 from .transport import Worker
 
 INSTALLATION_REQUESTS_PER_MINUTE = 6000
+PACKAGE_PATHS = ("/api/v1/admin/configuration/preview-v2", "/api/v1/admin/configuration/import-v2")
 
 
 def request_limits(request: Request, settings: Settings) -> list[tuple[str, int, int]]:
@@ -91,7 +92,7 @@ def _error_response(request: Request, status: int, error: dict) -> JSONResponse:
 def create_app(settings: Settings) -> FastAPI:
     db = Database(settings.database)
     auth, core, worker = Auth(db, settings), Core(db, settings), Worker(db, settings)
-    stop, counter = threading.Event(), RequestCounter()
+    stop, counter, places = threading.Event(), RequestCounter(), Places()
 
     def worker_loop():
         while not stop.is_set():
@@ -104,7 +105,6 @@ def create_app(settings: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app):
-        to_thread.current_default_thread_limiter().total_tokens = REQUESTS_AT_WORK
         with db.kept_open():
             async with running():
                 yield
@@ -165,13 +165,16 @@ def create_app(settings: Settings) -> FastAPI:
                 if request.method not in ("GET", "HEAD", "OPTIONS"):
                     if request.headers.get("origin") not in (None, settings.origin):
                         raise GrantError("CROSS_ORIGIN_REJECTED", 403)
+                    allowed = settings.max_body_bytes
+                    if request.url.path in PACKAGE_PATHS:
+                        allowed = max(allowed, MAX_PACKAGE_BYTES + 100_000)  # The package and its mappings
                     length = request.headers.get("content-length")
-                    if length and (not length.isdigit() or int(length) > settings.max_body_bytes):
+                    if length and (not length.isdigit() or int(length) > allowed):
                         raise GrantError("BODY_TOO_LARGE", 413)
                     chunks, size = [], 0
                     async for chunk in request.stream():
                         size += len(chunk)
-                        if size > settings.max_body_bytes:
+                        if size > allowed:
                             raise GrantError("BODY_TOO_LARGE", 413)
                         chunks.append(chunk)
                     body = b"".join(chunks)
@@ -194,7 +197,10 @@ def create_app(settings: Settings) -> FastAPI:
                     )
                 ):
                     counter.check(request_limits(request, settings))
-            response = await call_next(request)
+                async with places.taken(request.method, request.url.path):
+                    response = await call_next(request)
+            else:
+                response = await call_next(request)
         except GrantError as exc:
             response = await grant_error(request, exc)
         response.headers["Cache-Control"] = "no-store"

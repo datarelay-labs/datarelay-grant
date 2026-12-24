@@ -5,12 +5,13 @@ No imported artifact can carry SMTP, API credentials or external destinations.
 """
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 
 import pytest
 
 from grant.mail_templates import DEFAULT_EVENT_TEMPLATES
-from grant.models import NotificationTemplateSet
+from grant.models import NotificationTemplateSet, Profile
 
 
 def sample(env, *, with_template: bool = False):
@@ -97,6 +98,33 @@ def test_complete_export_keeps_credentials_and_callback_out_of_artifact(env):
     ):
         assert forbidden not in body
     assert admin.get("/api/v1/integrations/configuration-export").json()["schema_version"] == 1
+
+
+def test_an_installation_with_many_policies_can_be_exported_and_imported(env):
+    """More than thirty policies ended in a server error, and over 64 KB was refused on import."""
+    for number in range(120):
+        env.core.create_profile(env.admin, Profile(
+            name=f"Policy {number}", integration_id=env.integration["id"],
+            approver_id=env.users["approver"]["id"], action_kind=f"service.{number}"))
+    admin, package, mapping = sample(env, with_template=True)
+    assert len(package["policies"]) > 120 and len(json.dumps(package)) > 65536
+    reviewed = preview(admin, package, mapping)
+    assert reviewed.status_code == 200, reviewed.text
+    done = imported(admin, package, mapping, reviewed.json()["preview_digest"])
+    assert done.status_code == 201, done.text
+
+
+def test_what_cannot_be_exported_is_named(env, monkeypatch):
+    admin = env.human("admin")
+    for name in ("Restart", "restart"):
+        env.core.create_profile(env.admin, Profile(
+            name=name, integration_id=env.integration["id"],
+            approver_id=env.users["approver"]["id"], action_kind="service.restart"))
+    answer = admin.get("/api/v1/admin/configuration/export-v2")
+    assert (answer.status_code, answer.json()["error"]["code"]) == (409, "CONFIGURATION_V2_SAME_NAME")
+    monkeypatch.setattr("grant.configuration_portability_v2.MAX_ITEMS", 1)
+    answer = admin.get("/api/v1/admin/configuration/export-v2")
+    assert (answer.status_code, answer.json()["error"]["code"]) == (413, "CONFIGURATION_V2_TOO_LARGE")
 
 
 def test_mapping_preview_is_read_only_and_issues_transaction_bound_digest(env):

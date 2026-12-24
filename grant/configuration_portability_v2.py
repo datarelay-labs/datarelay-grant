@@ -12,7 +12,7 @@ import sqlite3
 import time
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 
 from .auth import Principal, require_current_authority
 from .core import Core
@@ -27,7 +27,7 @@ from .models import (
 )
 
 MAX_PACKAGE_BYTES = 400_000
-MAX_ITEMS = 30
+MAX_ITEMS = 200
 
 
 class V2Integration(Input):
@@ -168,14 +168,20 @@ def export_v2(db: Database, actor: Principal) -> dict:
                 "templates": json.loads(row["event_templates"]),
             })
             templates.append(template.model_dump())
-    artifact = V2Package.model_validate({
-        "schema_version": 2,
-        "format": "grant.configuration",
-        "credential_material_included": False,
-        "integrations": integrations,
-        "templates": templates,
-        "policies": policies,
-    }).model_dump()
+    if max(map(len, (integrations, templates, policies))) > MAX_ITEMS:
+        raise GrantError("CONFIGURATION_V2_TOO_LARGE", 413)
+    try:
+        artifact = V2Package.model_validate({
+            "schema_version": 2,
+            "format": "grant.configuration",
+            "credential_material_included": False,
+            "integrations": integrations,
+            "templates": templates,
+            "policies": policies,
+        }).model_dump()
+    except ValidationError as exc:
+        # Every item was valid on its own above; together, two of them share a name.
+        raise GrantError("CONFIGURATION_V2_SAME_NAME", 409) from exc
     _bound(artifact)
     return artifact
 

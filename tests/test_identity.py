@@ -229,13 +229,18 @@ def test_login_limiter_does_not_treat_the_reverse_proxy_as_user_identity(env, mo
         calls.append((key, limit, seconds))
 
     monkeypatch.setattr(env.auth, "rate", rate)
-    with pytest.raises(GrantError, match="INVALID_CREDENTIALS"):
-        env.auth.login("missing-user", "wrong-password", "127.0.0.1")
-
-    assert calls == [
-        ("login-installation", 120, 60),
-        ("login-user:missing-user", 15, 300),
-    ]
+    # The route passes an address only when the operator declared the proxy trusted.
+    for address, first in ((None, "login-installation"), ("192.0.2.1", "login-address:192.0.2.1")):
+        calls.clear()
+        with pytest.raises(GrantError, match="INVALID_CREDENTIALS"):
+            env.auth.login("missing-user", "wrong-password", address)
+        assert calls == [(first, 120, 60), ("login-user:missing-user", 15, 300)]
+    monkeypatch.setattr("grant.management_access._peer", lambda _request: "127.0.0.1")
+    calls.clear()
+    assert TestClient(env.app, headers={"x-forwarded-for": "192.0.2.1"}).post(
+        "/api/v1/auth/login", json={"username": "missing-user", "password": "wrong-password"},
+    ).status_code == 401
+    assert calls[0] == ("login-installation", 120, 60)
 
 
 def test_ended_session_cannot_change_password_or_complete_mfa_enrollment(env):
