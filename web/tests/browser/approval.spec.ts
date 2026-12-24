@@ -1032,7 +1032,7 @@ test('U8.05 administrator first-run guide resolves real setup routes and never s
   await expect(page.getByText('Find administration tasks',{exact:true})).toBeVisible();
   await page.goto('/profiles');
   const guide=page.locator('section.grant-admin-setup');
-  await expect(guide.getByRole('heading',{name:'Set up your first approval workflow',exact:true})).toBeVisible();
+  await expect(guide.getByRole('heading',{name:'Manage existing approval workflows',exact:true})).toBeVisible();
   await expect(guide).toContainText('not a verified connection');await expect(guide).toContainText('bind request type, routing and notifications');await expect(guide).toContainText('activation requires separate confirmation');
   await guide.getByRole('link',{name:/Open integrations/}).click();await expect(page).toHaveURL(/\/integrations$/);
   await page.goto('/profiles');await expect(page.locator('section.grant-admin-setup')).toBeVisible();

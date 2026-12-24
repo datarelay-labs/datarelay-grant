@@ -63,4 +63,5 @@ product or provider.
 | The sign-in page and System management described DataRelay Control | A customer could not tell which product this is | Grant's own words in the shared pages; `login.spec.ts`, `login.test.ts` |
 | For administrators "New request" also marked "All requests" in the menu | Two current pages | One entry on every page; `grant-control-shell-consumer.test.ts` |
 | An approver had to pass all status details before reaching Approve and Deny, and "Review message" was the most prominent button | Slow and easy to miss, above all on a phone | The decision follows the exact action; `request-grant-scope.test.ts` |
+| While it loaded, the policy page called an established installation a first-time setup | A wrong statement for a moment; found because a browser test depended on it | Neutral title until the facts are known; `admin-first-run-setup.test.ts` |
 | Dependencies with known vulnerabilities | cryptography, Pillow, certifi, OpenTelemetry | Updated |

@@ -55,13 +55,15 @@ describe('First-run Grant administrator guided setup without new permission',()=
  it('does not claim zero saved records while account and policy data are loading',()=>{
   const html=render({loaded:false});
   expect(html).toContain('Checking saved setup');
+  expect(html).toContain('Approval workflow setup');
+  expect(html).not.toContain('Set up your first approval workflow');
   expect(html).not.toContain('0 registered records');
   expect(html).not.toContain('0 active policies');
   expect(html).not.toContain('Checking saved setup · Checking saved setup');
  });
  it('is mounted inside the actual Approval Policies list, preserving original save lifecycle',()=>{
   const html=renderToStaticMarkup(createElement(Profiles));
-  expect(html).toContain('Set up your first approval workflow');
+  expect(html).toContain('Approval workflow setup');
   expect(html).toContain('Create policy');
   expect(html).toContain('Policies');
   expect(html).not.toContain('Execute</button>');
