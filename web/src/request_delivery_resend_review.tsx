@@ -1,4 +1,5 @@
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { Delivery, RequestRow } from './types';
 
 export type RequestDeliveryResendIntent = {
@@ -115,7 +116,7 @@ export function RequestDeliveryResendConfirmation({
   if (!intent) return null;
   const valid = canConfirmRequestDeliveryResend(intent, row, isAdmin);
   return (
-    <Alert tone="warning" title="Confirm notification resend">
+    <ReviewPanel title="Confirm notification resend">
       <p>Review the selected stored delivery before any email or webhook transport is retried.</p>
       <dl className="grant-facts">
         <dt>Request</dt><dd>{intent.requestId}</dd>
@@ -136,6 +137,6 @@ export function RequestDeliveryResendConfirmation({
         <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button>
         <Button disabled={busy || !valid} onClick={onConfirm}>Confirm resend</Button>
       </div>
-    </Alert>
+    </ReviewPanel>
   );
 }

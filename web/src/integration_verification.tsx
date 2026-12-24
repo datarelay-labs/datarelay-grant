@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Alert, Button, Card } from '@datarelay-labs/foundation';
 import { api } from './api';
-import { Select, TextArea, useTask } from './common';
+import { Select, TextArea, useTask, ReviewPanel } from './common';
 import type { Integration } from './types';
 import {
   IntegrationVerificationConfirmation, createIntegrationVerificationGuard,
@@ -127,7 +127,7 @@ export function IntegrationMinimumEditor({
         credentials or sensitive tokens. Changes are audited and do not
         overwrite the request-time security snapshots.</small>
       {direction === 'lower' ? (
-        <Alert tone="warning" title="Confirm lower verification minimum">
+        <ReviewPanel title="Confirm lower verification minimum">
           <p>
             Lowering this minimum can allow weaker verification for NEW
             requests. Existing request snapshots remain enforced. A PIN or
@@ -140,7 +140,7 @@ export function IntegrationMinimumEditor({
               onChange={(event) => onConfirm(event.target.checked)}
             /> I understand this lowers the integration security minimum
           </label>
-        </Alert>
+        </ReviewPanel>
       ) : null}
       {selectedMode === 'EMAIL_PIN_PLUS_MFA' ? (
         <p>

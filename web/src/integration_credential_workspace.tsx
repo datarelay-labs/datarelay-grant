@@ -1,5 +1,5 @@
-import { Alert, Button } from '@datarelay-labs/foundation';
-import { when } from './common';
+import { Button } from '@datarelay-labs/foundation';
+import { when, ReviewPanel } from './common';
 import './integration-credentials-mobile.css';
 
 export type CredentialMetadata = {
@@ -246,7 +246,7 @@ export function CredentialRevokeConfirmation({
   valid:boolean;busy:boolean;onBack:()=>void;onConfirm:()=>void;
 }){
   if(!reviewed) return null;
-  return <Alert tone="warning" title="Confirm revoke credential">
+  return <ReviewPanel title="Confirm revoke credential">
     <p>Revoking this credential blocks subsequent integration API calls.
       It cannot undo an external action already committed, an existing
       Grant human decision, or previously delivered callback.</p>
@@ -262,5 +262,5 @@ export function CredentialRevokeConfirmation({
       <Button variant="secondary" disabled={busy} onClick={onBack}>Keep credential</Button>
       <Button disabled={busy||!valid} onClick={onConfirm}>Confirm revoke</Button>
     </div>
-  </Alert>;
+  </ReviewPanel>;
 }

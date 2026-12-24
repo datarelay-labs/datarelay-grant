@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card } from '@datarelay-labs/foundation';
 import { api } from './api';
-import { Form, Select, TextArea, useTask, when } from './common';
+import { Form, Select, TextArea, useTask, when, ReviewPanel } from './common';
 import type { RequestRow, User } from './types';
 import { createCollaborationSubmissionGuard } from './request_collaboration_one_shot';
 
@@ -236,11 +236,11 @@ export function RequestCollaboration({
       {body.length > 2000 && <p role="alert">Message exceeds 2000 characters. Shorten it before review.</p>}
     </Form>
     {reviewError && <Alert tone="warning" title="Review required">{reviewError}</Alert>}
-    {reviewReady && reviewed && !needsFreshRead && <Alert tone="warning" title="Confirm message">
+    {reviewReady && reviewed && !needsFreshRead && <ReviewPanel title="Confirm message">
       <p>{caption[reviewed.kind]}: {reviewed.body}</p>
       <p>Request revision {reviewed.revision}. Request action and execution authority remain unchanged. This message will be retained in the audit trail.</p>
       <Button disabled={task.busy} onClick={() => void task.run(submit)}>Confirm message</Button>
       <Button variant="ghost" disabled={task.busy} onClick={() => setReviewed(null)}>Edit before confirming</Button>
-    </Alert>}
+    </ReviewPanel>}
   </Card>;
 }

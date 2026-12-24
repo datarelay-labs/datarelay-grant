@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import { Alert, Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { Integration } from './types';
 
 const allowedScopes = [
@@ -144,7 +145,7 @@ export function CredentialIssueConfirmation({
   onBack:()=>void;onConfirm:()=>void;
 }){
   if(!reviewed)return null;
-  return <Alert tone="warning" title="Confirm scoped credential creation">
+  return <ReviewPanel title="Confirm scoped credential creation">
     <p>Creating an integration credential grants precisely the reviewed
       machine API permissions. It does not make a human approval decision,
       and it never executes a protected action merely by being issued.</p>
@@ -167,7 +168,7 @@ export function CredentialIssueConfirmation({
       <Button variant="secondary" disabled={busy} onClick={onBack}>Back to edit</Button>
       <Button disabled={busy||!valid} onClick={onConfirm}>Confirm create credential</Button>
     </div>
-  </Alert>;
+  </ReviewPanel>;
 }
 
 /** This function has no side effect unless invoked by the user's explicit

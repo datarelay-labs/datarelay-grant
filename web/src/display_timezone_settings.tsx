@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, TextField } from '@datarelay-labs/foundation';
+import { Button, Card, TextField } from '@datarelay-labs/foundation';
 import { api } from './api';
-import { useTask } from './common';
+import { useTask, ReviewPanel } from './common';
 import {
   type AdminDisplayTimezoneProjection,
   type DisplayTimezoneProjection,
@@ -87,7 +87,7 @@ export function PersonalDisplayTimezoneSettings() {
             Review timezone change
           </Button>
           {reviewed ? (
-            <Alert tone="warning" title="Review display timezone change">
+            <ReviewPanel title="Review display timezone change">
               Current override: {projection.override ?? 'platform default'}.
               Proposed override: {reviewed.timezone ?? 'platform default'}.
               This changes display only; stored UTC timestamps are not rewritten.
@@ -99,7 +99,7 @@ export function PersonalDisplayTimezoneSettings() {
                   Confirm timezone change
                 </Button>
               </div>
-            </Alert>
+            </ReviewPanel>
           ) : null}
         </div>
       ) : <p>Loading display timezone…</p>}
@@ -175,7 +175,7 @@ export function AdminDisplayTimezoneSettings() {
             Review default timezone
           </Button>
           {reviewed ? (
-            <Alert tone="warning" title="Review platform timezone change">
+            <ReviewPanel title="Review platform timezone change">
               Current default: {projection.default}. Proposed default: {reviewed.timezone}.
               Personal overrides remain unchanged and all stored timestamps remain UTC.
               <div className="grant-actions">
@@ -186,7 +186,7 @@ export function AdminDisplayTimezoneSettings() {
                   Confirm default timezone
                 </Button>
               </div>
-            </Alert>
+            </ReviewPanel>
           ) : null}
         </div>
       ) : <p>Loading platform timezone…</p>}

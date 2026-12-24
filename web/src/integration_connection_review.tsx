@@ -1,4 +1,5 @@
-import { Alert, Button, Card, TextField } from '@datarelay-labs/foundation';
+import { Button, Card, TextField } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { Integration } from './types';
 import './integration-connections-mobile.css';
 
@@ -232,7 +233,7 @@ export function IntegrationTestConfirmation({
   onConfirm: () => void;
 }) {
   if (!reviewed) return null;
-  return <Alert tone="warning" title="Confirm connection test">
+  return <ReviewPanel title="Confirm connection test">
     <p>This sends a real diagnostic webhook to the installation-approved
       receiver. The diagnostic is not an approval or execution, and transport
       acceptance does not establish external business effect or receiver
@@ -252,5 +253,5 @@ export function IntegrationTestConfirmation({
       <Button variant="secondary" disabled={busy} onClick={onCancel}>Back to connections</Button>
       <Button disabled={busy || !valid} onClick={onConfirm}>Confirm connection test</Button>
     </div>
-  </Alert>;
+  </ReviewPanel>;
 }

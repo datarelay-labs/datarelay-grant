@@ -1,4 +1,5 @@
-import {Alert,Button} from '@datarelay-labs/foundation';
+import {Button} from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type {User} from './types';
 
 /** The recipient is the authenticated administrator, not a caller-supplied
@@ -84,7 +85,7 @@ export function AdministrationMailReviewConfirmation({
   onBack:()=>void;onConfirm:()=>void;
 }){
   if(!reviewed)return null;
-  return <Alert tone="warning" title="Review mail delivery test">
+  return <ReviewPanel title="Review mail delivery test">
     <p>This is one real SMTP test-message attempt to your current Grant
       administrator mailbox only. SMTP transport acceptance is not inbox receipt,
       and this test never approves a human decision or executes an external action.</p>
@@ -108,5 +109,5 @@ export function AdministrationMailReviewConfirmation({
         Confirm mail test to me
       </Button>
     </div>
-  </Alert>;
+  </ReviewPanel>;
 }

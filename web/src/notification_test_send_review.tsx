@@ -1,4 +1,5 @@
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import { ApiError } from './api';
 import { templateDraftSignature } from './notification_preview';
 import type { NotificationEvent, NotificationTemplateSet } from './types';
@@ -191,7 +192,7 @@ export function NotificationTestSendConfirmation({
   if (!reviewed) return null;
   const { preview, sample } = reviewed;
   return (
-    <Alert tone="warning" title="Confirm test email to my account">
+    <ReviewPanel title="Confirm test email to my account">
       <p>One real SMTP test email goes only to the signed-in administrator's
         own registered email address. This does not approve or execute any
         protected action. Transport acceptance is not mailbox receipt.</p>
@@ -213,6 +214,6 @@ export function NotificationTestSendConfirmation({
         <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button>
         <Button disabled={busy || !valid} onClick={onConfirm}>Confirm send test email</Button>
       </div>
-    </Alert>
+    </ReviewPanel>
   );
 }

@@ -108,7 +108,7 @@ export function AuditCurrentSearchSummary({
       {' · Page '}{Math.floor(offset/50)+1}</p>
     <p>{appliedValues.length?appliedValues.map(key=>
       names[key]+': '+applied[key]).join(' · ')
-      :'All role-visible recorded events'}</p>
+      :'All recorded events you may see'}</p>
     {dirty&&<p role="status"><strong>Filter edits not yet applied.</strong>
       {' '}Use Search evidence to update the worklist before exporting.
       Previous results are not evidence for the edited filters.</p>}

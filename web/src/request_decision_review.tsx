@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { Outcome, RequestRow, User } from './types';
 
 export type RequestDecisionChoice = Outcome | 'CANCELLED';
@@ -106,30 +107,39 @@ export function RequestDecisionConfirmation({
   if (!reviewed || !isCurrentRequestDecisionReview(
     reviewed, row, user, reason, nowSeconds,
   )) return null;
+  const seat = reviewed.representedSeatId === user.id ? user.username
+    : row.approval_progress?.waiting_approvers?.find((person) => person.id === reviewed.representedSeatId)?.username
+      ?? reviewed.representedSeatId;
   return (
     <div ref={reviewRegion} role="region" aria-label="Review exact human decision" tabIndex={-1}>
-    <Alert tone="warning" title={'Confirm: ' + reviewed.choice}>
+    <ReviewPanel title={'Confirm: ' + reviewed.choice} plain>
       <p>Review the exact human decision before recording it. No external action is executed by this confirmation.</p>
       <dl className="grant-facts">
-        <dt>Request title</dt><dd>{reviewed.requestTitle}</dd>
-        <dt>External ID</dt><dd>{reviewed.externalId}</dd>
-        <dt>Request ID</dt><dd><code>{reviewed.requestId}</code></dd>
-        <dt>Operation</dt><dd>{reviewed.actionKind}</dd>
-        <dt>Target</dt><dd>{reviewed.actionTarget}</dd>
-        <dt>Action fingerprint</dt><dd><code>{reviewed.actionHash}</code></dd>
-        <dt>Revision</dt><dd>{reviewed.revision}</dd>
-        <dt>Acting user</dt><dd>{reviewed.actorId}</dd>
-        {reviewed.choice !== 'CANCELLED' && <><dt>Reviewing approval seat</dt><dd>{reviewed.representedSeatId}</dd></>}
-        <dt>Action parameters</dt><dd><pre>{reviewed.actionParametersJson}</pre></dd>
         <dt>Decision</dt><dd>{reviewed.choice}</dd>
         <dt>Reason</dt><dd>{reviewed.reason || 'Not provided'}</dd>
+        <dt>Request title</dt><dd>{reviewed.requestTitle}</dd>
+        <dt>Operation</dt><dd>{reviewed.actionKind}</dd>
+        <dt>Target</dt><dd>{reviewed.actionTarget}</dd>
+        <dt>Action parameters</dt><dd><pre>{reviewed.actionParametersJson}</pre></dd>
+        <dt>Acting user</dt><dd>{user.username}</dd>
+        {reviewed.choice !== 'CANCELLED' && <><dt>Reviewing approval seat</dt><dd>{seat}</dd></>}
       </dl>
+      <details><summary>Technical references</summary>
+        <dl className="grant-facts">
+          <dt>External ID</dt><dd>{reviewed.externalId}</dd>
+          <dt>Request ID</dt><dd><code>{reviewed.requestId}</code></dd>
+          <dt>Action fingerprint</dt><dd><code>{reviewed.actionHash}</code></dd>
+          <dt>Revision</dt><dd>{reviewed.revision}</dd>
+          <dt>Acting user ID</dt><dd><code>{reviewed.actorId}</code></dd>
+          {reviewed.choice !== 'CANCELLED' && <><dt>Approval seat ID</dt><dd><code>{reviewed.representedSeatId}</code></dd></>}
+        </dl>
+      </details>
       <p>Approval does not itself execute the action. A different reason, target, reviewer, or request revision requires a new review.</p>
       <Button disabled={busy} onClick={onConfirm}>
         Confirm {reviewed.choice.toLowerCase()}
       </Button>
       <Button variant="ghost" disabled={busy} onClick={onBack}>Go back</Button>
-    </Alert>
+    </ReviewPanel>
     </div>
   );
 }

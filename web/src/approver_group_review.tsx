@@ -1,4 +1,5 @@
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { ApproverGroup } from './types';
 
 /** Reviewable human intent, not a group mutation. Group member ORDER is
@@ -180,7 +181,7 @@ export function ApproverGroupSaveConfirmation({
   const display = (id: string) =>
     accounts.find((account) => account.id === id)?.displayName ?? ('Unavailable account · ' + id);
   return (
-    <Alert tone="warning" title="Confirm approver group changes">
+    <ReviewPanel title="Confirm approver group changes">
       <p>This modifies the set of users who may be assigned to future
         approval requests. Existing request snapshots are unchanged. An
         approval decision and external execution remain separate actions.</p>
@@ -212,6 +213,6 @@ export function ApproverGroupSaveConfirmation({
         <Button variant="secondary" disabled={busy} onClick={onCancel}>Back to edit</Button>
         <Button disabled={busy || !valid} onClick={onConfirm}>Confirm save group</Button>
       </div>
-    </Alert>
+    </ReviewPanel>
   );
 }

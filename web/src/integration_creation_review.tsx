@@ -1,4 +1,5 @@
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { Integration } from './types';
 
 type VerificationFloor = NonNullable<Integration['decision_verification_minimum']>;
@@ -172,7 +173,7 @@ export function IntegrationCreationConfirmation({
 }) {
   if (!reviewed) return null;
   const payload=reviewed.payload;
-  return <Alert tone="warning" title="Review registered connection">
+  return <ReviewPanel title="Review registered connection">
     <p>Registration stores an installation-approved receiver and its
       configured credentials. It does not test the callback, approve a
       human decision or execute a protected action. Confirmation triggers
@@ -207,5 +208,5 @@ export function IntegrationCreationConfirmation({
       <Button disabled={busy||!valid}
         onClick={onConfirm}>Confirm create connection</Button>
     </div>
-  </Alert>;
+  </ReviewPanel>;
 }

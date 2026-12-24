@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { Profile, RequestRow } from './types';
 import { parseActionParameters } from './action_parameters';
 
@@ -261,7 +262,7 @@ export function RequestCreationConfirmation({
   return (
     <div ref={focusTarget} tabIndex={-1} role="region"
       aria-label="Review and confirm approval request" className="grant-create-confirmation">
-    <Alert tone="warning" title="Review approval request">
+    <ReviewPanel title="Review approval request" plain>
       <p>Create only an approval request; no external execution or approval occurs at this step.</p>
       <dl className="grant-facts">
         <dt>Request title</dt><dd>{payload.title}</dd>
@@ -285,7 +286,7 @@ export function RequestCreationConfirmation({
         approves the request or authorizes the connected system to execute.</p>
       <Button disabled={busy} onClick={onConfirm}>Confirm create request</Button>
       <Button disabled={busy} variant="ghost" onClick={onBack}>Edit request</Button>
-    </Alert>
+    </ReviewPanel>
     </div>
   );
 }

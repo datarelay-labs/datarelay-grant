@@ -316,7 +316,7 @@ export function RequestList({
       {listError}
     </Alert>}
     <Card className="grant-request-list-card"
-      title={heading} description="Search and filters apply to all role-visible records on the server, before pagination. Decisions, notifications and execution remain separate."
+      title={heading} description="Search and filters cover every request you may see, not only this page. Decisions, notifications and execution remain separate."
       actions={<div className="grant-actions">
         {nextAssigned && <Button onClick={() => navigate('/requests/' + nextAssigned.id)}>
           Review next assigned request
@@ -489,7 +489,7 @@ export function RequestList({
       </div>
       {!rows.length&&!listError&&
         (listBusy||!currentLoaded
-          ? <p role="status">Loading this exact role-visible worklist…</p>
+          ? <p role="status">Loading requests…</p>
           : <p>{emptyWorklistGuidance(mode)}</p>)}
       <div className="grant-actions">
         <Button variant="secondary" disabled={!offset || listBusy} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous page</Button>

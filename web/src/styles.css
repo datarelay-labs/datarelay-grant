@@ -658,3 +658,18 @@ pre {
   outline-offset: 3px;
   border-radius: var(--dr-radius-card);
 }
+
+/* A place that receives focus only from the program needs no ring of its own. */
+.grant-feedback:focus, #dr-main-content:focus { outline: none; }
+.grant-feedback { scroll-margin-top: 5rem; }
+
+/* Large enough to tap: at least 24px anywhere, 44px on a touch screen. */
+#root summary { padding-block: .3rem; }
+.grant-table-link { min-height: 1.5rem; }
+@media (pointer: coarse) {
+  #root summary { padding-block: .75rem; }
+  #root button, #root select { min-height: 2.75rem; }
+}
+
+.grant-review-panel { scroll-margin-block: 5rem; }
+.grant-review-panel h3 { margin: 0; font-size: inherit; }

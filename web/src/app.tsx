@@ -42,6 +42,14 @@ export function App() {
   return <AuthenticatedGrantApp />;
 }
 
+function titleOf(path: string, user: NonNullable<Session['user']>): string {
+  if (path === '/requests/new') return 'New request';
+  if (path.startsWith('/requests/')) return 'Request details';
+  if (path.startsWith('/operations/queue/') || path.startsWith('/operations/integration/')) return 'Operational requests';
+  if (path === '/security') return 'Account & security';
+  return productConfig(user).navigation.find((item) => item.path === path)?.label ?? 'Not found';
+}
+
 function AuthenticatedGrantApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,6 +57,21 @@ function AuthenticatedGrantApp() {
   const navigation=useRef<GrantNavigation|null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const task = useTask();
+  const main = useRef<HTMLDivElement>(null);
+  const shown = useRef<string | null>(null);
+  const user = session?.user;
+  const title = user ? titleOf(path, user) : '';
+
+  // Tell every user which page this is. After a change inside the app the browser
+  // does neither by itself: name the tab, and continue reading at the new page.
+  useEffect(() => {
+    if (loading) return;
+    document.title = (title || 'Sign in') + ' \u00b7 DataRelay Grant';
+    const place = user ? path : null;
+    if (place && (shown.current !== null || document.activeElement === document.body)
+      && shown.current !== place) main.current?.focus({ preventScroll: true });
+    shown.current = place ?? '';
+  }, [loading, path, title, user]);
 
   const signedOut = () => {
     setCsrf('');
@@ -111,7 +134,6 @@ function AuthenticatedGrantApp() {
     );
   }
 
-  const user = session?.user;
   if (!user) {
     const mfa = session?.state === 'mfa_required';
     return (
@@ -163,18 +185,6 @@ function AuthenticatedGrantApp() {
       </ThemeRoot>
     );
   }
-
-  const config = productConfig(user);
-  const title =
-    path.startsWith('/requests/')
-      ? path === '/requests/new'
-        ? 'New request'
-        : 'Request details'
-      : path.startsWith('/operations/queue/') || path.startsWith('/operations/integration/')
-        ? 'Operational requests'
-        : path === '/security'
-          ? 'Account & security'
-          : config.navigation.find((item) => item.path === path)?.label ?? 'Not found';
 
   let page;
   if (path === '/home') {
@@ -244,7 +254,7 @@ function AuthenticatedGrantApp() {
         });
       }}
     >
-      <div id="dr-main-content" className="min-w-0">
+      <div id="dr-main-content" ref={main} tabIndex={-1} role="group" aria-label={title} className="min-w-0">
         {task.feedback}
         {page}
       </div>

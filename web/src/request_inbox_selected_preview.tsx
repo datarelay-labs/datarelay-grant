@@ -31,7 +31,7 @@ export function InboxSelectedRequestPreview({
   return <aside role="region" aria-label="Selected request context"
     className="grant-inbox-context">
     <Card title="Selected request context"
-      description="Preview of the current role-visible worklist row. Opening details never records a decision.">
+      description="Preview of the selected request. Opening details never records a decision.">
       <p><strong>{row.title}</strong></p>
       <dl className="grant-facts">
         <dt>External request</dt><dd>{row.external_id||'—'}</dd>

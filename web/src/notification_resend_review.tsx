@@ -1,4 +1,5 @@
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { NotificationDelivery } from './types';
 
 /** A reviewed failed transport record, not evidence of mailbox receipt,
@@ -71,7 +72,7 @@ export function NotificationResendConfirmation({
   if (!intent) return null;
   const ready = canConfirmNotificationResend(intent, source);
   return (
-    <Alert tone="warning" title="Confirm notification resend">
+    <ReviewPanel title="Confirm notification resend">
       <p>Review this specific failed email delivery before scheduling another attempt.</p>
       <dl className="grant-facts">
         <dt>Request</dt><dd>{intent.requestId}</dd>
@@ -89,6 +90,6 @@ export function NotificationResendConfirmation({
         <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button>
         <Button disabled={busy || !ready} onClick={onConfirm}>Confirm schedule resend</Button>
       </div>
-    </Alert>
+    </ReviewPanel>
   );
 }

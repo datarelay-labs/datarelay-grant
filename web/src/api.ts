@@ -44,6 +44,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
 export function errorText(error: unknown): string {
  if (error instanceof ApiError) {
   if (error.code === 'INVALID_MFA_CODE') return 'This code was not accepted. Wait for the next code in your authenticator and enter it right away.';
+  if (error.code === 'INVALID_CREDENTIALS') return 'The user name or password is not correct, or this account is disabled.';
   if (error.status === 401) return 'Sign in again or complete MFA. No action was retried.';
   if (error.status === 409 && error.code === 'APPROVER_GROUP_STALE') return 'Another administrator changed this group. Review and reload the saved group before retrying.';
   if (error.status === 409 && error.code === 'POLICY_STALE') return 'This policy has a newer saved version. Return to Policies, reopen the latest saved version, then review your edits before saving again. No changes from this attempt were saved.';

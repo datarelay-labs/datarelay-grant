@@ -1,4 +1,5 @@
-import {Alert,Button} from '@datarelay-labs/foundation';
+import {Button} from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type {NotificationEvent,NotificationTemplateSet} from './types';
 import {templateDraftSignature,type TemplateDraft} from './notification_preview';
 
@@ -185,7 +186,7 @@ export function NotificationTemplateSaveConfirmation({
   onBack:()=>void;onConfirm:()=>void;
 }){
   if(!reviewed)return null;
-  return <Alert tone="warning" title="Review notification template set">
+  return <ReviewPanel title="Review notification template set">
     <p>Review exact saved identity and all nine future email event messages.
       Existing request snapshots remain unchanged. No email, human approval,
       or execution is triggered by this review.</p>
@@ -228,5 +229,5 @@ export function NotificationTemplateSaveConfirmation({
         {reviewed.mode==='create'?'Confirm template set creation':'Confirm template set update'}
       </Button>
     </div>
-  </Alert>;
+  </ReviewPanel>;
 }

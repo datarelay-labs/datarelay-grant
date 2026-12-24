@@ -1,4 +1,5 @@
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { Integration } from './types';
 
 const allowed=['EMAIL_PIN','EMAIL_PIN_PLUS_OTP','EMAIL_PIN_PLUS_MFA'] as const;
@@ -124,7 +125,7 @@ export function IntegrationVerificationConfirmation({
   valid:boolean;busy:boolean;onBack:()=>void;onConfirm:()=>void;
 }){
   if(!reviewed)return null;
-  return <Alert tone="warning" title="Confirm verification minimum change">
+  return <ReviewPanel title="Confirm verification minimum change">
     <p>The configured minimum affects NEW human email decisions. It does not
       replace existing request-time snapshots, grant approvals or execute
       the requested external operation.</p>
@@ -146,5 +147,5 @@ export function IntegrationVerificationConfirmation({
       <Button variant="secondary" disabled={busy} onClick={onBack}>Back to edit</Button>
       <Button disabled={busy||!valid} onClick={onConfirm}>Confirm change</Button>
     </div>
-  </Alert>;
+  </ReviewPanel>;
 }

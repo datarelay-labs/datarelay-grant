@@ -1,4 +1,5 @@
-import { Alert,Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type {NotificationBranding} from './types';
 
 export type BrandingDraft=Pick<NotificationBranding,'brand_name'|'sender_display_name'>;
@@ -105,7 +106,7 @@ export function BrandingChangeConfirmation({
   onBack:()=>void;onConfirm:()=>void;
 }){
   if(!reviewed)return null;
-  return <Alert tone="warning" title="Review notification branding">
+  return <ReviewPanel title="Review notification branding">
     <p>Review the sender identity for FUTURE notification snapshots.
       No existing request snapshots or human approval authority change.
       This review does not send email or execute any protected action.</p>
@@ -125,5 +126,5 @@ export function BrandingChangeConfirmation({
       <Button variant="secondary" disabled={busy} onClick={onBack}>Back to edit</Button>
       <Button disabled={busy||!valid} onClick={onConfirm}>Confirm branding change</Button>
     </div>
-  </Alert>;
+  </ReviewPanel>;
 }

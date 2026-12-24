@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, type AccountProjection } from '@datarelay-labs/foundation';
+import { Button, Card, type AccountProjection } from '@datarelay-labs/foundation';
 import { api } from './api';
-import { Form, Select, TextArea, useTask } from './common';
+import { Form, Select, TextArea, useTask, ReviewPanel } from './common';
 import type { RequestRow } from './types';
 
 /** Sends one approver a new decision mail and ends every link mailed to them before. */
@@ -54,13 +54,13 @@ export function DecisionLinkReissue({ row }: { row: RequestRow }) {
         <TextArea label="Reason for the new decision mail" value={reason} required
           onChange={(value) => { setReason(value); setReviewing(false); }} />
       </Form>
-      {reviewing && <Alert tone="warning" title="Confirm new decision mail">
+      {reviewing && <ReviewPanel title="Confirm new decision mail">
         <p>{nameOf(recipient)} receives new links and a new PIN. All earlier links for this person stop working.</p>
         <div className="grant-actions">
           <Button disabled={task.busy} onClick={() => void task.run(send)}>Confirm and send</Button>
           <Button disabled={task.busy} variant="ghost" onClick={() => setReviewing(false)}>Cancel</Button>
         </div>
-      </Alert>}
+      </ReviewPanel>}
     </div>
   </Card>;
 }

@@ -1,4 +1,5 @@
-import { Alert, Button } from '@datarelay-labs/foundation';
+import { Button } from '@datarelay-labs/foundation';
+import { ReviewPanel } from './common';
 import type { Profile } from './types';
 
 /** Snapshot of a human-reviewed source policy, not a clone grant or an
@@ -101,7 +102,7 @@ export function PolicyCloneConfirmation({
   if (!intent) return null;
   const valid = canConfirmPolicyClone(intent, source);
   return (
-    <Alert tone="warning" title="Confirm policy clone">
+    <ReviewPanel title="Confirm policy clone">
       <p><strong>{intent.name}</strong> · v{intent.version} · {intent.lifecycle}</p>
       <dl className="grant-facts">
         <dt>Source policy</dt><dd>{intent.policyId}</dd>
@@ -125,6 +126,6 @@ export function PolicyCloneConfirmation({
         <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button>
         <Button disabled={busy || !valid} onClick={onConfirm}>Confirm clone draft</Button>
       </div>
-    </Alert>
+    </ReviewPanel>
   );
 }

@@ -497,7 +497,7 @@ export function RequestDetail({ id, user, navigate }: { id: string; user: User; 
  })}>Refresh</Button></div>{row && <>
  <RequestDetailOverview row={row} canReplace={Boolean(canReplace)} navigate={navigate} />
  {row.escalation && <Card title="Escalation status"><dl className="grant-facts"><dt>Escalation target</dt><dd>{row.escalation.target_group_id ? 'Approver group' : 'Approver'} · {row.escalation.target_members.length} member(s)</dd><dt>Escalation due</dt><dd>{when(row.escalation.due_at)}</dd><dt>Applied at</dt><dd>{when(row.escalation.fired_at)}</dd></dl><p>Escalation changes only who may decide; it never executes the requested action.</p></Card>}
- {decisionMustRefresh && <Alert tone="warning" title="Refresh required before another decision">A human decision or cancellation was attempted. A possible server write is never repeated automatically. Use Refresh to load the current request before reviewing another action.</Alert>}
+ {decisionMustRefresh && !task.busy && <Alert tone="warning" title="Refresh required before another decision">A human decision or cancellation was attempted. A possible server write is never repeated automatically. Use Refresh to load the current request before reviewing another action.</Alert>}
  {(canDecide || canCancel) && !decisionMustRefresh && <section id="grant-decision-actions" aria-label="Choose a reviewed decision"><Card title="Explicit decision">
   <TextArea label="Decision or cancellation reason (maximum 2000 characters)"
     value={reason} onChange={(value) => { setReason(value); setReviewed(null); }} />
