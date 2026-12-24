@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_type": "grant.approval.outcome",
+  "occurred_at": 1798113600.0,
+  "event_id": "7d2f4c1e-0b7a-4c39-9f55-1d2a6d3f8e10",
+  "state_revision": 2,
+  "request_id": "2b9a7f60-6a3e-4c0e-8a5b-90c1f0f6f4a1",
+  "external_id": "stable-operation-id",
+  "source": {
+    "product": "stellar",
+    "tenant_id": "configured-tenant-id",
+    "case_id": "actual-case-id",
+    "alert_id": "actual-alert-id"
+  },
+  "state": "APPROVED",
+  "decision": "APPROVED",
+  "decision_actor": "0a4b2f0e-7f3a-4a55-b5a4-6f7f2a1d9c33",
+  "decision_at": 1798113600.0,
+  "action_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "grant_until": 1798117200.0,
+  "execution_state": "NOT_STARTED",
+  "reason": "Approved after checking the case",
+  "request_url": "https://grant.example/requests/2b9a7f60-6a3e-4c0e-8a5b-90c1f0f6f4a1"
+}

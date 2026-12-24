@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "purpose": "The signed-in frame and the administration overview of the DataRelay family. The packages of foundation.lock.json do not contain them.",
+  "commit": "acbdc50b34d2e2e819823ed1a9c7016572ab901f",
+  "package": {
+    "name": "@datarelay-labs/control-clone",
+    "version": "0.1.0-dev",
+    "archive": "datarelay-labs-control-clone-0.1.0-dev-acbdc50.tgz",
+    "sha256": "6b19121bac3caff798e76aafd2ccffa8bf306529d5e26aec346e966b3847f3bc"
+  }
+}
