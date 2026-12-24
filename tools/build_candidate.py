@@ -63,6 +63,29 @@ def bundled_wheels() -> dict[str, bytes]:
     }
 
 
+def web_notices() -> bytes:
+    """License texts of the third-party code compiled into the web console.
+
+    Python dependencies carry theirs inside each bundled wheel.
+    """
+    web = ROOT / "web"
+    lock = json.loads((web / "package-lock.json").read_text())["packages"]
+    parts = ["""Third-party software compiled into the DataRelay Grant web console (web/dist).
+Licenses of the Python packages are inside each file in wheels/.
+"""]
+    for path, package in sorted(lock.items()):
+        name = path.rpartition("node_modules/")[2]
+        if not name or name.startswith("@datarelay-labs/") or package.get("dev") or package.get("devOptional"):
+            continue
+        texts = [file.read_text() for file in sorted((web / path).glob("*"))
+                 if file.name.lower().startswith(("licen", "notice", "copying"))]
+        if not texts:
+            raise SystemExit(f"No license text found for {name}")
+        parts.append(f"{'=' * 72}\n{name} {package['version']} ({package.get('license')})\n\n"
+                     + "\n".join(texts))
+    return "\n".join(parts).encode()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -111,6 +134,7 @@ def main() -> None:
         entries[name] = data
     if args.wheels:
         entries.update(bundled_wheels())
+        entries["THIRD-PARTY-NOTICES.txt"] = web_notices()
     if not _same_clean_head(head, tree):
         raise SystemExit("Source changed during candidate packaging")
     foundation = json.loads((ROOT / "web/foundation.lock.json").read_text())

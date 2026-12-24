@@ -69,6 +69,14 @@ There are no default credentials. Keep private installation state outside Git.
 | [Traceability](docs/TRACEABILITY.md) | Each roadmap workstream: implementation, how it was checked, what is open |
 | [Status](docs/STATUS.md) | Verified scope and still-missing external evidence |
 
+## License
+
+No license has been published for this software yet. Two proposals are under review
+([#103](https://github.com/datarelay-labs/datarelay-grant/pull/103),
+[#104](https://github.com/datarelay-labs/datarelay-grant/pull/104)). Until one is adopted,
+all rights are reserved. Third-party components keep their own licenses; installation
+packages contain them in `THIRD-PARTY-NOTICES.txt` and in the bundled Python packages.
+
 ## Patent foundation and engineering
 
 The product's technology foundation includes **US 12,056,667 B1** and

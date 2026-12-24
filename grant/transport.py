@@ -287,6 +287,7 @@ class Worker:
                         "UPDATE outbox SET state='SUPERSEDED',lease_token=NULL,last_error=NULL WHERE id=?",
                         (row["id"],),
                     )
+                    self._forget_finished_mail(conn, row["request_id"])
                     continue
                 conn.execute(
                     "UPDATE outbox SET state='SENDING',attempts=attempts+1,lease_token=?,lease_until=? WHERE id=?",
@@ -327,6 +328,7 @@ class Worker:
                         "UPDATE outbox SET state='DELIVERED',delivered_at=?,last_error=NULL,lease_token=NULL,lease_until=NULL WHERE id=? AND lease_token=?",
                         (time.time(), item["id"], lease),
                     )
+                self._forget_finished_mail(conn, item["request_id"])
                 audit(
                     conn,
                     item["request_id"],
@@ -336,6 +338,21 @@ class Worker:
                 )
             count += 1
         return count
+
+    @staticmethod
+    def _forget_finished_mail(conn, request_id: str) -> None:
+        """Empty sent mails once no reminder can need them.
+
+        They hold decision links and PINs, and are most of the database. Who was
+        sent what, when and with which result stays.
+        """
+        conn.execute(
+            """UPDATE outbox SET payload='' WHERE request_id=? AND kind='email' AND payload<>''
+                 AND state IN ('DELIVERED','SUPERSEDED')
+                 AND EXISTS(SELECT 1 FROM requests r WHERE r.id=outbox.request_id
+                            AND r.state NOT IN ('AWAITING','HELD'))""",
+            (request_id,),
+        )
 
     def resend(self, actor: Principal, ident: str) -> dict:
         actor.require_admin()

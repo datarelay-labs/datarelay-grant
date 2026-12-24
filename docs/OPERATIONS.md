@@ -495,10 +495,48 @@ tests/acceptance/run.sh <package> <commit> <sha256> /srv/grant-acceptance-1 <che
 tests/acceptance/run.sh <package> <commit> <sha256> /srv/grant-acceptance-2 <checkout-user> /srv/grant-acceptance-1
 ```
 
+How Grant sounds to someone who cannot see it is checked with the Orca screen reader and
+the keyboard only. That needs a desktop with sound, so it runs elsewhere, on the unpacked
+files of the same package. The result counts only if every program file is identical:
+
+```sh
+tests/acceptance/screen_reader.sh spoken.json     # inside the unpacked package
+GRANT_SCREEN_READER=/path/to/spoken.json tests/acceptance/run.sh …
+```
+
 `reconciliation.tsv` maps those results to the 31 feature scenarios and 24 features.
 `ledger.tsv` contains one row per scenario. `PASS` there means a scripted check on
 an installed build. It is not acceptance by a person, a real mail provider, Control
 or Stellar Cyber.
+
+## Proposed performance limits
+
+The scenario contract does not allow performance to be called passed without limits that
+the product owner has accepted, so the ledger says `MEASURED_NOT_NUMERICALLY_QUALIFIED`
+for P-001 to P-010. The behaviour they ask for (nothing lost, doubled or decided by the
+wrong person) is checked and passes. Proposal, for the load profile with nine
+requesters, nine approvers and 20,000 earlier requests, on a server with two processor
+cores free for Grant:
+
+| Measured by the load profile | Proposed limit (95 % of cases) |
+| --- | --- |
+| Opening the inbox or the request list | 1 second |
+| Submitting or deciding while everyone else does the same | 2 seconds |
+| Signing in | 3 seconds |
+| Mails for one request to nine approvers handed to the mail server | 60 seconds for all |
+| Ready again after a restart | 30 seconds |
+| Failed or refused requests | None |
+
+On a host whose processors are fully used by other programs these times are longer; no
+request fails.
+
+## Mail text of finished requests
+
+Decision mails contain links and a PIN. Grant keeps them, encrypted, only while a
+reminder may have to repeat them. When a request is approved, denied, cancelled or
+expired and its last message has been sent, their text is emptied. Who was sent what,
+when and with which result stays in the delivery and audit records. Mails that failed
+keep their text so that an administrator can send them again.
 
 ## G10A mailbox-decision operator investigation (backend candidate only)
 

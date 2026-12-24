@@ -203,8 +203,12 @@ WantedBy={'multi-user' if system else 'default'}.target
         except ProcessLookupError:
             pidfile.unlink()
 
-    def healthy(self, seconds: int = 40) -> bool:
+    def healthy(self, seconds: int | None = None) -> bool:
         """Grant answers its own origin and its database passes the full check."""
+        if seconds is None:
+            # Every start reads the whole database first; allow for a disk of 20 MB/s.
+            size = self.database.stat().st_size if self.database.exists() else 0
+            seconds = 40 + size // 20_000_000
         origin = urlsplit(self.settings()["public_url"])
         port = self.settings().get("listen_port") or origin.port or 8794
         deadline = time.monotonic() + seconds

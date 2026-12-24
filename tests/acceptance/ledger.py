@@ -1,7 +1,8 @@
 """Combine one run's evidence into one row per Core scenario.
 
     python3 tests/acceptance/ledger.py --core core.json --browser EVIDENCE_DIR \
-        --load load.json [--previous earlier-core.json] --output ledger.tsv
+        --load load.json [--previous earlier-core.json] --output ledger.tsv \
+        [--screen-reader result.json --manifest BUILD-MANIFEST.json]
 
 With --reconciliation FILE it also writes the 31 FCS and 24 GF rows of
 docs/CLI_FEATURE_SCENARIO_RECONCILIATION.md, each taking the worst result of the
@@ -11,6 +12,7 @@ a first-time operator finds the way without help.
 A row passes only if every observation for it passed, every browser scenario named
 here ran and passed, and nothing in REMAINING is still open. A missing observation
 is NOT_RUN. Counts are calculated from the rows, never written by hand.
+A screen-reader run on another machine counts only for the very same program files.
 """
 
 from __future__ import annotations
@@ -65,9 +67,10 @@ BROWSER = {
     "V-003": ["P0-2C task-first", "P0-2D role-scoped"],
     "V-004": ["B4 policy workspace mobile", "AUR owner visual mobile"],
     "V-005": ["PF05 novice administrator discovers"],
-    "V-006": ["PF05 keyboard approver"],
+    "V-006": ["PF05 keyboard approver", "the review before a decision shows each value"],
     "V-007": ["PF05 failed account GET", "PF05 accounts must not claim"],
-    "V-008": ["all text on every page is readable in the dark", "all text on every page is readable in the light"],
+    "V-008": ["all text on every page is readable in the dark", "all text on every page is readable in the light",
+              "every page works on a touch screen"],
 }
 
 # What the scenario asks for and this run could not observe.
@@ -75,8 +78,7 @@ PROVIDER = "Uses a disposable STARTTLS mail server; not observed in two mailboxe
 REMAINING = {
     "A-010": PROVIDER, "E-001": PROVIDER, "E-011": PROVIDER, "E-013": PROVIDER,
     "S-013": "A full disk was not produced; permission, symlink and damaged-file cases were.",
-    "V-006": "Keyboard only; no screen reader was used.",
-    "V-008": "Themes and widths only; no measured touch-target or zoom study.",
+    "V-006": "No screen-reader run (tests/acceptance/screen_reader.sh) of these program files was given.",
 }
 FCS = {
     1: "L-001 L-002", 2: "L-004 S-022", 3: "L-005", 4: "L-003 L-006", 5: "L-007 L-008",
@@ -109,7 +111,14 @@ def browser_results(directory: Path) -> dict[str, bool]:
     return found
 
 
-def rows(core: dict, browser: dict[str, bool], load: dict, previous: dict | None):
+def spoken(result: dict, manifest: dict) -> dict[str, bool]:
+    """The screen-reader checks, if every program file it used is the one in this package."""
+    packaged = {name: digest for name, digest in manifest["files"].items()
+                if name.startswith(("web/dist/", "grant/"))}
+    return result["checks"] if packaged and result["files"] == packaged else {}
+
+
+def rows(core: dict, browser: dict[str, bool], load: dict, previous: dict | None, reader: dict[str, bool]):
     measured: dict[str, list[tuple[str, bool]]] = {}
     for name, passed in load.get("checks", {}).items():
         ident, _, what = name.partition(" ")
@@ -121,6 +130,8 @@ def rows(core: dict, browser: dict[str, bool], load: dict, previous: dict | None
             observed = [("installed: " + row["observed"], row["passed"])
                         for row in core["scenarios"].get(ident, [])]
             observed += [("load: " + what, passed) for what, passed in measured.get(ident, [])]
+            if ident == "V-006":
+                observed += [("screen reader: " + what, passed) for what, passed in reader.items()]
             if ident == "P-008" and load.get("after_load"):
                 observed.append(("load: process returned to idle; memory recorded", True))
             missing = []
@@ -140,7 +151,8 @@ def rows(core: dict, browser: dict[str, bool], load: dict, previous: dict | None
                 state = "FAIL"
             elif not observed or missing:
                 state = "NOT_RUN"
-            elif ident in REMAINING and not any("full disk" in what for what, _ in observed):
+            elif ident in REMAINING and not any(
+                    "full disk" in what or what.startswith("screen reader") for what, _ in observed):
                 state = "PARTIAL"
             elif ident in MEASURED:
                 state = "MEASURED_NOT_NUMERICALLY_QUALIFIED"
@@ -180,13 +192,17 @@ def main() -> None:
     parser.add_argument("--browser", type=Path, required=True)
     parser.add_argument("--load", type=Path, required=True)
     parser.add_argument("--previous", type=Path)
+    parser.add_argument("--screen-reader", type=Path)
+    parser.add_argument("--manifest", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--reconciliation", type=Path)
     args = parser.parse_args()
     core, load = json.loads(args.core.read_text()), json.loads(args.load.read_text())
     browser = browser_results(args.browser)
     previous = json.loads(args.previous.read_text()) if args.previous else None
-    table = list(rows(core, browser, load, previous))
+    reader = spoken(json.loads(args.screen_reader.read_text()), json.loads(args.manifest.read_text())) \
+        if args.screen_reader and args.manifest else {}
+    table = list(rows(core, browser, load, previous, reader))
     reconciled = list(reconciliation(table))
     for path, lines in ((args.output, table), (args.reconciliation, reconciled)):
         if path:

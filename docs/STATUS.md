@@ -6,6 +6,11 @@ rollback ([install guide](INSTALL_GUIDE.md)); account, role, MFA, session and ne
 administration; replacement of a lost decision mail; readable text in both themes;
 scripted acceptance of an installed package; administrator, user and API documents.
 
+On 2026-12-24 a second review of the candidate added: no private Foundation file in the
+source, plain wording and conflict protection in the console, use with a screen reader,
+touch and zoom, shorter waiting times under load, removal of sent mail text, and the
+license texts of compiled dependencies.
+
 Not available in the console, and shown as such: audit retention, SMTP and HTTPS
 settings, database restore. Not accepted: real mail provider, installed DataRelay
 Control, Stellar Cyber, production use and release.

@@ -54,6 +54,7 @@ class Packages:
             else actual(command, *a, **k)))
         self.wheels = build_candidate.bundled_wheels()
         monkeypatch.setattr(build_candidate, "bundled_wheels", lambda: self.wheels)
+        monkeypatch.setattr(build_candidate, "web_notices", lambda: b"Placeholder")
         self.monkeypatch = monkeypatch
 
     def git(self, *arguments):

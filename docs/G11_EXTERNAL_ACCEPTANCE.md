@@ -4,6 +4,46 @@ Observed 2026-10-08 by read-only inspection. This document is an acceptance
 readiness ledger, not an external integration PASS. Authority: Grant 1.0
 Product Standard, Roadmap G11, Integration Contract, Full User E2E.
 
+## 2026-12-24 what is needed to run X-001 to X-009
+
+**Control.** Its current candidate, Draft PR #476 (`efc79a8`, installed on
+`dev-drcontrol` and still being developed), has no Grant guard. The guard of
+PR #420 does not merge with it. A private trial merge that was never pushed (migration
+moved behind Control's newest one) passed the 200 replay and ledger tests of both
+branches, so the guard can be moved. Before X-001 to X-005 can run, the Control team
+has to:
+
+1. take over the guard and place its migration after `0072`;
+2. ask the guard on **every** way that sends a stored log again: the replay endpoint
+   that #420 protects, the Replay Center (`execute_replay_event`) and the release from
+   quarantine. Today only logs that a test reserved are protected; all others are sent;
+3. add the Grant address, integration credential and approval type to its settings, a
+   button that submits the request, and the report of the result;
+4. name an installed test Control with a destination that may receive test data.
+
+**Stellar Cyber.** Requests go out through the Universal Webhook Responder. Its body can
+contain fields of the alert, so tenant, case and alert reference can be sent with the
+request; Grant refuses a request whose tenant differs from the integration's. Results
+come back through XDR Connect: a connector for one tenant with a generated address on
+HTTPS port 443 that accepts JSON and a user's API key as bearer token; a role can be
+limited to this one use. Grant can send there without a change: register the generated
+address, put `Authorization: Bearer <API key>` in the integration's delivery headers, and
+a failed delivery is repeated with the same event ID. Size limits and answers are only in
+the documentation for signed-in customers and must be checked on the deployed version. Needed: a test tenant, permission to create those two connectors
+and one role there, and a host name with a trusted certificate that the platform can
+reach. Nothing was sent to or read from a Stellar Cyber system.
+
+| Scenario | Grant's side checked on an installed package | Still needs the real product |
+| --- | --- | --- |
+| X-001, X-003 | One commitment for one execution ID and exact action | Control's own effect and ledger |
+| X-002, X-005 | Pending, held, denied, cancelled, expired and stale approvals cannot be consumed | Control refusing on every sending path |
+| X-004 | Same execution ID repeats the same answer, another one is refused, unknown results are kept as unknown | Control after a crash between sending and recording |
+| X-006, X-007 | Tenant, case, alert, request and event ID are in every outcome event | The event found by a search in Stellar Cyber |
+| X-008 | Outcome events sent back as new requests are refused, as are wrong tenants and repeated IDs | The receiver's treatment of forged and repeated events |
+| X-009 | Same event ID after failure, restart and recovery | The receiver after a real outage |
+| X-010 | Delivery to a mail server with STARTTLS and sign-in | Mails read in two real mailboxes |
+| X-011 | Test installations are removed completely | Test data removed on both products |
+
 ## 2026-12-23 isolated run with unmodified Control pull request code
 
 The operation reservation and approval guard of Control Draft PR #420

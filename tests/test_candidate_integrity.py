@@ -187,3 +187,23 @@ def test_candidate_refuses_numeric_json_exponent_that_overflows_float(tmp_path):
     archive, digest = make_archive(tmp_path, numeric_overflow=True)
     result = invoke(archive, digest)
     assert result.returncode != 0, "overflowed non-finite float metadata accepted"
+
+
+def test_package_carries_the_license_of_every_compiled_dependency(tmp_path, monkeypatch):
+    from tools import build_candidate
+
+    web = tmp_path / "web"
+    (web / "node_modules/one").mkdir(parents=True)
+    (web / "node_modules/one/LICENSE.md").write_text("Permission is hereby granted")
+    lock = {"": {}, "node_modules/one": {"version": "1.0.0", "license": "MIT"},
+            "node_modules/tool": {"version": "2.0.0", "dev": True},
+            "node_modules/@datarelay-labs/ui": {"version": "0.1.0"}}
+    (web / "package-lock.json").write_text(json.dumps({"packages": lock}))
+    monkeypatch.setattr(build_candidate, "ROOT", tmp_path)
+    notices = build_candidate.web_notices().decode()
+    assert "one 1.0.0 (MIT)" in notices and "Permission is hereby granted" in notices
+    assert "tool" not in notices and "@datarelay-labs" not in notices
+
+    (web / "node_modules/one/LICENSE.md").unlink()
+    with pytest.raises(SystemExit, match="No license text found for one"):
+        build_candidate.web_notices()

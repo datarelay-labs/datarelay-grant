@@ -160,7 +160,7 @@ class Core:
                 key.lower() in forbidden
                 or not key
                 or len(key) > 100
-                or len(value) > 2048
+                or len(value) > 8192  # Some receivers use long signed tokens.
                 or any(c in key + value for c in "\r\n\x00")
             ):
                 raise GrantError("INVALID_CALLBACK_HEADER", 422)
@@ -211,6 +211,8 @@ class Core:
             ).fetchone()
             if current is None:
                 raise GrantError("INTEGRATION_NOT_FOUND", 404)
+            if body.expected_minimum not in (None, current["decision_verification_minimum"]):
+                raise GrantError("SETTING_STALE", 409)
             conn.execute(
                 "UPDATE integrations SET decision_verification_minimum=? WHERE id=?",
                 (body.decision_verification_minimum, ident),
@@ -372,6 +374,10 @@ class Core:
         actor.require_admin()
         with self.db.transaction() as conn:
             require_current_authority(conn, actor)
+            saved = self._branding(conn)
+            if (body.expected_brand_name not in (None, saved["brand_name"])
+                    or body.expected_sender_display_name not in (None, saved["sender_display_name"])):
+                raise GrantError("SETTING_STALE", 409)
             conn.execute(
                 "INSERT OR REPLACE INTO runtime(key,value) VALUES('notification_brand_name',?)",
                 (body.brand_name,),

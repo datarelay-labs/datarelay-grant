@@ -22,14 +22,14 @@ product or provider.
 | G8 integrations, credentials | `integration_diagnostics.py`, `integrations.tsx` | S B I | – |
 | G9 audit, export, draft portability | `audit_evidence.py`, `configuration_portability_v2.py` | S B I | Audit retention is not implemented; the console says so |
 | G10 security hardening | `auth.py`, `app.py`, `management_access.py` | S B I | Independent penetration test |
-| G10A decisions from mail | `decision_links.py`, `decision_otp.py`, `decision_mfa.py`, `decision_link_reissue.tsx` | S B I | Two mailboxes of a real provider |
-| G11 DataRelay execution | `client.py`, `consumer_guard.py`, consume/result API | S I | X: Control has not merged its guard ([G11](G11_EXTERNAL_ACCEPTANCE.md)) |
+| G10A decisions from mail | `decision_links.py`, `decision_otp.py`, `decision_mfa.py`, `decision_link_reissue.tsx` | S B I | Mail read in two mailboxes of a real provider |
+| G11 DataRelay execution | `client.py`, `consumer_guard.py`, consume/result API | S I | X: Control's current candidate has no guard and no way to ask Grant ([G11](G11_EXTERNAL_ACCEPTANCE.md)) |
 | G11 Stellar Cyber | Same request API, `feedback_guard.py` | S | X: no approved test tenant or receiver |
-| G12 package and lifecycle | `schema_contract.py`, `db.py`, `deploy/grantctl.py`, `tools/build_candidate.py` | S I | Release approval, license decision |
+| G12 package and lifecycle | `schema_contract.py`, `db.py`, `deploy/grantctl.py`, `tools/build_candidate.py` | S I | Release approval, choice between the two license proposals (#103, #104) |
 | PF-01/02 Foundation and shared shell | `web/foundation*.lock.json`, `grant_control_*` | S B I | Hosted web CI needs the owner to set up Foundation read access |
 | PF-03 accounts, roles, MFA, sessions, networks | `account_admin.py`, `totp.py`, `management_access.py`, `access_administration.tsx` | S B I | – |
 | PF-04 host settings | Read-only facts | S B I | HTTPS, SMTP and database restore stay with the server operator |
-| PF-05 user acceptance | `tests/acceptance`, `web/tests/browser` | B I | People other than the developers, real mailboxes |
+| PF-05 user acceptance | `tests/acceptance` (also with a screen reader), `web/tests/browser` | B I | People other than the developers, real mailboxes |
 | PF-06 release | – | – | Owner approval |
 | GRANT-TOOL-1 to 4 (engineering tools) | Not started | – | Development process only, no product effect; tracked in #37 |
 
@@ -50,4 +50,13 @@ product or provider.
 | No page offered a new decision mail | A lost mail could not be replaced | Request page; `decision-mail-reissue.spec.ts` |
 | Account name, buttons, menu icon and light-theme logo hard or impossible to read | Unusable for some people | `readable-contrast.spec.ts` checks every page in both themes |
 | The server needed a private Foundation package that was stored in this public repository | Merging would have published it on `main` | Own RFC 6238 code check, identical results; `test_totp.py`, `test_no_private_artifacts.py` |
+| A connected system could send 120 requests a minute, not the documented 600, and each one waited for the database | Bursts were refused; submissions slowed each other | Counted in memory at 600; `test_request_rate_limits.py` |
+| Under load a request kept the write lock while waiting for its turn on the processor, and every write copied the whole log | Submissions took up to 13 seconds on a busy host, under 4.5 seconds now | Shorter turns between threads, one connection kept open; load profile |
+| Sent mails, with decision links and PINs, stayed in the database for ever, about 70 KB for each request | Secrets kept without need; slow start, backup and upgrade | Emptied when the request is finished; `test_finished_mail.py` |
+| An upgrade gave a new version 40 seconds to start, whatever the size of the database | A good upgrade of a large installation would have been undone | Time follows the database size; `grantctl.py` |
+| With a screen reader, a changed page, an error and a recorded decision were not announced, and a review was read in random order | People who cannot see the screen could not decide safely | Page name, messages and review are announced; `tests/acceptance/screen_reader.sh` |
+| Some controls were too small to tap | Hard to use on a phone | At least 24 pixels; `touch-and-zoom.spec.ts` |
+| Two administrators could overwrite each other's verification minimum or branding | A stricter setting could be lost unnoticed | The older change is refused; `test_setting_conflicts.py` |
+| Messages used internal words such as "PUT", "CAS" and codes | A first-time user could not tell what to do | Plain wording; unit and browser tests |
+| The package did not contain the licenses of the code compiled into the console | Those licenses require it | `THIRD-PARTY-NOTICES.txt`; `test_candidate_integrity.py` |
 | Dependencies with known vulnerabilities | cryptography, Pillow, certifi, OpenTelemetry | Updated |

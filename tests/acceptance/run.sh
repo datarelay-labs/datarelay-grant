@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One complete acceptance run of an installed package. Usage, as root on a test host:
 #   tests/acceptance/run.sh ARCHIVE HEAD SHA256 NEW_WORK_DIRECTORY CHECKOUT_USER [EARLIER_RUN_DIRECTORY]
+# GRANT_SCREEN_READER may name the result of screen_reader.sh for the same package.
 # It creates the datarelay-grant service and account; remove them afterwards as
 # described in docs/INSTALL_GUIDE.md. The checkout supplies only the test tools.
 set -euo pipefail
@@ -25,6 +26,7 @@ evidence="$(sed -n 's/^BROWSER_NATIVE_FULL_PASS=.* evidence=//p' "$work/browser/
 tail -n 1 "$work/browser/browser.log" | cut -c1-300
 [ -n "$evidence" ] || { echo "ACCEPTANCE_INCOMPLETE: browser scenarios did not all pass"; exit 1; }
 "$tools" "$ROOT/tests/acceptance/ledger.py" --core "$work/core.json" --load "$work/load/load.json" \
-  --browser "$evidence" ${earlier:+--previous "$earlier/core.json"} --output "$work/ledger.tsv" \
+  --browser "$evidence" ${earlier:+--previous "$earlier/core.json"} \
+  ${GRANT_SCREEN_READER:+--screen-reader "$GRANT_SCREEN_READER" --manifest "$installed/BUILD-MANIFEST.json"} --output "$work/ledger.tsv" \
   --reconciliation "$work/reconciliation.tsv" || status=1
 exit $status
