@@ -1,0 +1,23 @@
+# Runs the governance floor of the Engineering System for every pull request.
+#
+# engineering-system.yml asks for the same check with `pull_request_target`. GitHub does
+# not start that event in public repositories unless the owner allows it, so the check would
+# never run. This event starts, needs no secret and has read access only. The rules still come
+# from the base commit; the proposed commit is fetched as data and none of its code runs.
+#
+# A pull request could change this file, so a reviewer must look at any change to it. The
+# protected variant in engineering-system.yml therefore stays.
+name: Governance
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  governance-floor:
+    uses: datarelay-labs/engineering-system/.github/workflows/governance-floor.yml@1e12573f5d24f93d5498dea3580f2a87bcb518d6
+    with:
+      base_sha: ${{ github.event.pull_request.base.sha }}
+      head_sha: ${{ github.event.pull_request.head.sha }}

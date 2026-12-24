@@ -27,7 +27,7 @@ RANGES = {"U": 16, "A": 18, "E": 13, "L": 12, "S": 24, "C": 10, "P": 10, "V": 8}
 
 # Browser scenarios (title beginnings) that must also pass on the installed build.
 BROWSER = {
-    "U-001": ["F31 Control login completes"],
+    "U-001": ["sign-in completes with"],
     "U-002": ["PF05 novice requester and approver"],
     "U-004": ["G6 approver inbox"],
     "U-005": ["PF05 novice requester and approver"],
@@ -41,7 +41,7 @@ BROWSER = {
     "U-015": ["G10 real browser sign-out"],
     "A-001": ["Foundation login and grouped", "Grant Foundation Administration shortcuts"],
     "A-002": ["administrator resets a password", "disabled account is enabled"],
-    "A-003": ["F31 Control login completes"],
+    "A-003": ["sign-in completes with"],
     "A-007": ["G1 browser policy selectors"],
     "A-009": ["B4 full notification template", "B4 branding remains"],
     "A-010": ["U6.06 saved revision", "B3 Administration mail-test"],
@@ -62,7 +62,7 @@ BROWSER = {
     "S-020": ["PF05 keyboard approver", "PF05 novice Grant mobile", "PF106 member mobile"],
     "S-022": ["PF05 failed account GET", "PF05 accounts must not claim"],
     "C-008": ["B5 audit explorer keeps", "PF05 FCS-011", "B4 delivery health"],
-    "V-001": ["F31 Control-original login fits"],
+    "V-001": ["sign-in introduces Grant"],
     "V-002": ["PF106 Control AppShell links", "PF106 Control AppShell mobile"],
     "V-003": ["P0-2C task-first", "P0-2D role-scoped"],
     "V-004": ["B4 policy workspace mobile", "AUR owner visual mobile"],

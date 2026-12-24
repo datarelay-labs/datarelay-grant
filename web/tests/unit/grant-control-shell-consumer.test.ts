@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validControlConsumerAppShell } from '@datarelay-labs/control-clone';
-import { grantControlShellConfiguration } from '../../src/grant_control_shell_composition';
+import { grantControlShellConfiguration, pageOf, shellPath } from '../../src/grant_control_shell_composition';
 import type { User } from '../../src/types';
 
 const admin: User = {
@@ -42,10 +42,21 @@ describe('PF106 real Grant Control AppShell projection', () => {
       '/home', '/requests/new', '/approvals', '/my-requests', '/security',
     ]));
     for (const route of ['/system', '/operations', '/audit', '/admin/setup',
-      '/approvers', '/integrations', '/notifications', '/profiles', '/requests']) {
+      '/approvers', '/integrations', '/notifications', '/profiles', '/requests/all']) {
       expect(usable.some(item => item.path === route)).toBe(false);
     }
     expect(usable.every(item => item.access === 'view')).toBe(true);
+  });
+
+  it('marks one entry as current on every page', () => {
+    const entries = grantControlShellConfiguration(admin).groups.flatMap(g => g.items);
+    // The rule of the shared shell.
+    const current = (page: string) => entries.filter(({ path }) =>
+      shellPath(page) === path || (path !== '/home' && shellPath(page).startsWith(path + '/'))).map(e => e.label);
+    expect(current('/requests/new')).toEqual(['New request']);
+    expect(current('/requests')).toEqual(['All requests']);
+    expect(current('/requests/50d96ba7-01a3-4f2d-9b37-7b43ff137172')).toEqual(['All requests']);
+    for (const entry of entries) expect(current(pageOf(entry.path))).toEqual([entry.label]);
   });
 
   it('has no duplicate navigation IDs/routes or magic security capabilities', () => {

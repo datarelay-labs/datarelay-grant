@@ -9,7 +9,7 @@ import { ControlConsumerAppShellLayout } from '@datarelay-labs/control-clone';
 import { Administration, Security } from './administration';
 import { AdminWorkflowSetup } from './admin_workflow_setup';
 import { GrantAuthFrame } from './grant_auth_frame';
-import { GrantF31ControlLogin } from './foundation_f31_login';
+import { GRANT_IDENTITY, GrantLogin } from './login';
 import { AuditExplorer } from './audit_explorer';
 import { Approvers } from './approvers';
 import { Delegations } from './delegations';
@@ -17,7 +17,7 @@ import { ApiError, setCsrf } from './api';
 import { useTask } from './common';
 import { authAdapter, productConfig, readSession } from './foundation.config';
 import { readDisplayTimezone, setDisplayTimezone } from './display_timezone';
-import { grantControlShellConfiguration } from './grant_control_shell_composition';
+import { grantControlShellConfiguration, pageOf, shellPath } from './grant_control_shell_composition';
 import { Home } from './home';
 import { Integrations } from './integrations';
 import { Notifications } from './notifications';
@@ -111,9 +111,7 @@ function AuthenticatedGrantApp() {
     return (
       <ThemeRoot theme={theme} className="dr-control-reference">
         <GrantAuthFrame
-          productName="DataRelay Grant"
-          productSubtitle="Approval Control Platform"
-          description="Request. Approve. Execute. Control sensitive actions with explicit human authorization."
+          {...GRANT_IDENTITY}
           title="Connecting to DataRelay"
           subtitle="Verifying your current Grant session."
         >
@@ -140,9 +138,7 @@ function AuthenticatedGrantApp() {
       <ThemeRoot theme={theme} className="dr-control-reference">
         {mfa ? (
           <GrantAuthFrame
-            productName="DataRelay Grant"
-            productSubtitle="Approval Control Platform"
-            description="Request. Approve. Execute. Control sensitive actions with explicit human authorization."
+            {...GRANT_IDENTITY}
             title="Verify your identity"
             subtitle="Complete multi-factor authentication to continue."
           >
@@ -170,7 +166,7 @@ function AuthenticatedGrantApp() {
             </Button>
           </GrantAuthFrame>
         ) : (
-          <GrantF31ControlLogin
+          <GrantLogin
             onAuthenticated={() => {
               void task.run(async () => {
                 await refresh();
@@ -238,9 +234,9 @@ function AuthenticatedGrantApp() {
   return (
     <ControlConsumerAppShellLayout
       configuration={grantControlShellConfiguration(user)}
-      pathname={path}
+      pathname={shellPath(path)}
       pageTitle={title}
-      onNavigate={navigate}
+      onNavigate={(entry) => navigate(pageOf(entry))}
       quickNavigation
       settingsPath="/security"
       onSignOut={() => {

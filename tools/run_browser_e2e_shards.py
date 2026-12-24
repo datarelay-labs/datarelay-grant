@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / ".e2e" / "browser-shards"
 # The MFA lifecycle scenario intentionally enrolls the disposable
 # administrator, so it must never affect subsequent unrelated browser tests.
-MFA_LIFECYCLE_TEST = "F31 Control login completes Grant-native MFA TOTP and recovery without approval-email PIN reuse"
+MFA_LIFECYCLE_TEST = "sign-in completes with an authenticator code or a recovery code"
 
 
 def available_loopback_port() -> int:

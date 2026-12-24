@@ -4,16 +4,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Source-pinned F31 original Control login, real Chromium layout/readability.
+ * The shared sign-in with Grant's own words, on every width and with the second factor.
  * This runs against an isolated Grant browser fixture, not owner-persona UAT.
  */
-test('F31 Control-original login fits desktop and 375/320px mobile without hiding Sign In', async ({ browser }) => {
+test('sign-in introduces Grant and fits desktop and phone', async ({ browser }) => {
   for (const width of [1440, 375, 320]) {
     const context = await browser.newContext({ viewport: { width, height: 844 } });
     const page = await context.newPage();
     try {
       await page.goto('/login');
-      await expect(page.locator('[data-testid="gdc-login-centered"]')).toBeVisible();
+      await expect(page.getByText('DataRelay Grant', { exact: true })).toBeVisible();
+      await expect(page.getByText(/Data Connector/)).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Welcome to DataRelay', exact: true })).toBeVisible();
       await expect(page.getByLabel('Username', { exact: true })).toBeVisible();
       await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'password');
@@ -37,7 +38,6 @@ test('F31 Control-original login fits desktop and 375/320px mobile without hidin
     }
   }
 });
-
 
 function currentFixture(): { password: string } {
   return JSON.parse(fs.readFileSync(
@@ -76,7 +76,13 @@ async function grantSignIn(page: Page, username: string): Promise<void> {
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
 }
 
-test('F31 Control login completes Grant-native MFA TOTP and recovery without approval-email PIN reuse', async ({ browser }) => {
+async function verify(page: Page, method: 'Authenticator code' | 'Recovery code', code: string): Promise<void> {
+  await page.getByRole('radio', { name: method, exact: true }).check();
+  await page.getByRole('textbox', { name: method === 'Recovery code' ? method : 'Authentication code', exact: true }).fill(code);
+  await page.getByRole('button', { name: 'Verify', exact: true }).click();
+}
+
+test('sign-in completes with an authenticator code or a recovery code', async ({ browser }) => {
   test.setTimeout(180_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 850 } });
   const page = await context.newPage();
@@ -103,26 +109,17 @@ test('F31 Control login completes Grant-native MFA TOTP and recovery without app
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
     await grantSignIn(page, 'admin');
-    await expect(page.getByLabel('Authenticator code', { exact: true })).toBeVisible();
-    await page.getByLabel('Authenticator code', { exact: true })
-      .fill(totpCode(secret!, Date.now() + 30_000));
-    await page.getByRole('button', { name: 'Verify code', exact: true }).click();
+    await verify(page, 'Authenticator code', totpCode(secret!, Date.now() + 30_000));
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
 
     await grantSignIn(page, 'admin');
-    await expect(page.getByRole('button', { name: 'Use a recovery code', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Use a previously issued Grant recovery code' })).toBeVisible();
-    await page.getByRole('button', { name: 'Use a recovery code', exact: true }).click();
-    await page.getByLabel('Recovery code', { exact: true }).fill(codes[0]!);
-    await page.getByRole('button', { name: 'Verify recovery code', exact: true }).click();
+    await verify(page, 'Recovery code', codes[0]!);
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-
     await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+
     await grantSignIn(page, 'admin');
-    await page.getByRole('button', { name: 'Use a recovery code', exact: true }).click();
-    await page.getByLabel('Recovery code', { exact: true }).fill(codes[0]!);
-    await page.getByRole('button', { name: 'Verify recovery code', exact: true }).click();
+    await verify(page, 'Recovery code', codes[0]!);
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).not.toBeVisible();
   } finally {

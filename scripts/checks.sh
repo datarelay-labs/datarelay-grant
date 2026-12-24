@@ -41,8 +41,9 @@ case "${1:-all}" in
     npm --prefix mail-renderer ci --ignore-scripts --no-audit --no-fund
     node --max-old-space-size=256 mail-renderer/build.mjs --check
     ;;
-  web) python3 tools/verify_foundation_f31.py; npm --prefix web test; npm --prefix web run check ;;
-  static) python3 tools/verify_foundation_f31.py --metadata-only; uv run --frozen ruff check deploy grant tests tools/prepare_foundation.py tools/prepare_foundation_f31.py tools/prime_foundation_f31_npm_peers.py tools/verify_foundation_f31.py tools/build_candidate.py tools/verify_candidate.py; git diff --check ;;
+  web-public) python3 tools/public_web_tests.py ;;
+  web) python3 tools/verify_foundation.py; npm --prefix web test; npm --prefix web run check ;;
+  static) python3 tools/verify_foundation.py --metadata-only; uv run --frozen ruff check deploy grant tests tools/prepare_foundation.py tools/verify_foundation.py tools/public_web_tests.py tools/build_candidate.py tools/verify_candidate.py; git diff --check ;;
   browser)
     # A pre-existing user-local runtime can be selected on minimal Linux hosts.
     if [[ -n "${GRANT_BROWSER_LIBRARY_PATH:-}" ]]; then
@@ -136,5 +137,5 @@ PYREPORT
     printf 'BROWSER_NATIVE_FULL_PASS=%s/%s batches=%s evidence=%s\n' "$verified" "$expected" "$batches" "$evidence_dir"
     ;;
   all) bash scripts/checks.sh static; bash scripts/checks.sh api; bash scripts/checks.sh web; bash scripts/checks.sh browser ;;
-  *) printf 'Usage: bash scripts/checks.sh setup|setup-api|setup-web|api|web|renderer|static|browser|all\n' >&2; exit 2 ;;
+  *) printf 'Usage: bash scripts/checks.sh setup|setup-api|setup-node|setup-web|api|web|web-public|renderer|static|browser|all\n' >&2; exit 2 ;;
 esac

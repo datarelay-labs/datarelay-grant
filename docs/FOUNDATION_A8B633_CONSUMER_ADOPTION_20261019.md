@@ -1,5 +1,9 @@
 # Grant PF-01 — Private Foundation a8b633 consumer adoption
 
+> Superseded for Grant 1.0: the console now takes one additional package, pinned in
+> `web/foundation-shell.lock.json` and built by `tools/prepare_foundation.py`. The tools
+> named below were removed. This record stays for its history.
+
 **Subsequent PF-106 candidate:** A newer *separate*, unmerged Grant worktree
 uses exact private Foundation `b02ea10e45abc51913b534ce1adef086c6d124b4`
 to mount the opt-in original-Control Administration catalog presentation

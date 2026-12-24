@@ -21,6 +21,19 @@ const ICONS: Record<string, ControlConsumerShellIcon> = {
 };
 const HIDDEN = new Set(['identity.admin.mfa', 'management.acl', 'roles.manage', 'sessions.admin']);
 
+// The shell marks an entry as current when the page lies below its address. "New request"
+// is /requests/new but not a part of "All requests", so that entry gets its own address here.
+const ALL_REQUESTS = '/requests/all';
+
+/** The address the shell compares with its entries. */
+export function shellPath(path: string): string {
+  if (path === '/requests') return ALL_REQUESTS;
+  return path.startsWith('/requests/') && path !== '/requests/new' ? ALL_REQUESTS : path;
+}
+
+/** The page to open for an entry of the shell. */
+export const pageOf = (entry: string): string => entry === ALL_REQUESTS ? '/requests' : entry;
+
 /** Only the authenticated Grant user and configured capability inventory can expose a route.
  * Backend API guards remain the definitive permission boundary.
  */
@@ -45,7 +58,7 @@ export function grantControlShellConfiguration(user: User): ControlConsumerAppSh
     group.items.push({
       id: route.id,
       label: route.label,
-      path: route.path,
+      path: shellPath(route.path),
       icon: ICONS[route.icon ?? 'activity'] ?? 'activity',
       access,
     });

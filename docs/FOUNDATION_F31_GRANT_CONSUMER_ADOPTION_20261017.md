@@ -1,5 +1,9 @@
 # Grant consumer adoption — immutable Control-first F31 private candidate
 
+> Superseded for Grant 1.0: the console now takes one additional package, pinned in
+> `web/foundation-shell.lock.json` and built by `tools/prepare_foundation.py`. The tools
+> named below were removed. This record stays for its history.
+
 Status: **IN PROGRESS**; do not claim full Control parity, shared identity or Full User E2E
 from package custody, a source clone, a CSS import, or fixture Playwright.
 

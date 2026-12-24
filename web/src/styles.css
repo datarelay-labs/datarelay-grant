@@ -5,16 +5,6 @@
 #dr-main-content {
   color: var(--dr-text-primary);
 }
-.grant-login-product {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: 1rem;
-  z-index: 1;
-  text-align: center;
-  color: var(--dr-text-secondary);
-  pointer-events: none;
-}
-@media (max-width: 700px), (max-height: 640px) { .grant-login-product { inset-block-start: .25rem; font-size: .75rem; } }
 /* The shell puts its dark class on this same element, where its own dark: text
    rule cannot match. Without this the account name and icons stay unreadable. */
 .dr-theme[data-dr-theme] { color: var(--dr-text-primary); }
@@ -98,6 +88,9 @@
 }
 
 .grant-table td:first-child { min-width: 13rem; }
+/* A title that opens its row starts where the text below it starts. */
+.grant-table td:first-child > .dr-button--ghost:first-child,
+.grant-inbox-mobile-heading > .dr-button--ghost { padding-inline-start: 0; text-align: start; }
 
 .grant-table small,
 .grant-timeline small,

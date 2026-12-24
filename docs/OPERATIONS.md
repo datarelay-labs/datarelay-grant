@@ -17,7 +17,8 @@ bash scripts/checks.sh web
 ```
 
 Setup isolates uv 0.12.18 and, when needed, Node 24.21.0 under ignored `.dev/`.
-Foundation is built from the commit and package hashes in `web/foundation.lock.json`.
+Foundation is built from the commits and package hashes in `web/foundation.lock.json`
+and `web/foundation-shell.lock.json`.
 There is no registry publication or modification to the Foundation source repository.
 This section is for development. To install a package without internet access, use
 the [install guide](INSTALL_GUIDE.md).
@@ -527,8 +528,20 @@ cores free for Grant:
 | Ready again after a restart | 30 seconds |
 | Failed or refused requests | None |
 
+Measured on 2026-12-24 with two processor cores shared with the load profile itself, 95 %
+of cases, no failed request:
+
+| | Nine requesters and nine approvers | 25 and 25 |
+| --- | --- | --- |
+| Submitting while everyone else works | 0.05 seconds | 0.4 seconds |
+| Opening the inbox at that time | 0.03 seconds | 0.3 seconds |
+| Deciding | 0.1 seconds | 0.1 seconds |
+| Signing in, all at once | 1.0 seconds | 1.0 seconds |
+| Requests answered per second | 116 | 173 |
+
 On a host whose processors are fully used by other programs these times are longer; no
-request fails.
+request fails. Grant uses one core for its own code, so a faster core helps more than
+additional ones.
 
 ## Mail text of finished requests
 
@@ -640,11 +653,13 @@ and browser traces private; do not upload `.e2e/fixture.json` or raw trace archi
 
 ## GitHub CI private dependency access
 
-`Grant checks` has two jobs. The API and static job needs no private access: the
-server installs from public packages only. The web job builds against the private
-Foundation source and needs permission to read
-`datarelay-labs/datarelay-product-foundation`, and nothing else. The owner sets up
-one of these:
+`Grant checks` has three jobs. Two need no secret and also run for a fork: `api-static`
+(the server installs from public packages only) and `web-public` (the mail templates,
+the public decision page and every web test that does not import a private package).
+`foundation-web` builds the console, whose frame, controls and administration overview
+are the shared DataRelay interface (`docs/PRODUCT_STANDARD.md`). That source is private,
+so this job needs permission to read `datarelay-labs/datarelay-product-foundation`, and
+nothing else. The owner sets up one of these:
 
 1. **GitHub App (recommended).** Its key does not expire and belongs to no person;
    each run makes a token that reads this one repository and is revoked afterwards.
@@ -663,10 +678,14 @@ expired or revoked token with `FOUNDATION_CI_READ_ACCESS_REJECTED`. Never work a
 that by committing private packages: this repository is public, and
 `tests/test_no_private_artifacts.py` fails if one is tracked. GitHub Packages, the
 official Foundation channel, does not yet carry the family that Grant is built on
-(`web/foundation.lock.json`, `web/foundation-f31.lock.json`), and granting a public
+(`web/foundation.lock.json`, `web/foundation-shell.lock.json`), and granting a public
 repository access to a private package may also open it to forks.
 
-The checkout action uses the credential only to retrieve the exact pinned Foundation
-commit with `persist-credentials: false`. Source staging then revalidates all package
-hashes. PR runs perform bounded API/static/frontend checks; workflow_dispatch also
-performs actual browser qualification. Existing shared governance checks remain.
+The checkout action uses the credential only to clone the Foundation repository, with
+`persist-credentials: false`. `tools/prepare_foundation.py` then builds the packages of
+both pinned commits from that one clone and compares every hash. PR runs perform bounded
+API/static/frontend checks; workflow_dispatch also performs actual browser qualification.
+
+The governance floor runs in `governance.yml`. The shared `engineering-system.yml` asks
+for the same check with `pull_request_target`, an event that GitHub does not start in
+public repositories unless the owner allows it; its run therefore ends without a job.
