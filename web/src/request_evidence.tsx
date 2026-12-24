@@ -16,7 +16,8 @@ export function approvalProgressLabel(row: Pick<RequestRow, 'approval_progress'>
 export function approvalWaitingLabel(row: Pick<RequestRow, 'approval_progress'>): string {
   const progress = row.approval_progress;
   if (!progress) return 'Waiting status unavailable';
-  const waiting = progress.waiting_on.replaceAll('_', ' ');
+  const words = progress.waiting_on.replaceAll('_', ' ').toLowerCase();
+  const waiting = words.charAt(0).toUpperCase() + words.slice(1);
   const group = progress.group_name ? ' · ' + progress.group_name : '';
   const reviewers = progress.waiting_approvers.map((person) => person.username).join(', ');
   return waiting + group + (reviewers ? ': ' + reviewers : '');

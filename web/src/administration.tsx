@@ -52,7 +52,7 @@ import {
 import { resolveGrantAdministrationSelection, type GrantAdminDetail } from './grant_control_administration_contract';
 import { ControlConsumerAdministrationHubPage, type ControlConsumerAdminTask } from '@datarelay-labs/control-clone';
 import { grantControlConsumerAdministration } from './grant_control_consumer_composition';
-import { Form, Select, useTask } from './common';
+import { Form, Select, useTask, when } from './common';
 import type { User } from './types';
 import { NativeIngressReadback, NativeLifecycleReadback, OperationalSecurityReadinessReadout, type OperationalSecurityReadiness } from './operational_security_readiness';
 import { formatDisplayIso } from './display_timezone';
@@ -412,8 +412,8 @@ export function Administration({ user }: { user: User }) {
       {!section || !directLanding ? (
         <div className="grant-admin-task-navigation" ref={taskNavigationRef} tabIndex={-1}>
           <div className="grant-admin-heading">
-            <p>Shared Control-source Administration is provided by DataRelay Product Foundation.
-              Unsupported Grant operations cannot be opened.</p>
+            <p>Accounts, access, mail and recovery of this Grant installation. A task marked
+              “read only” is changed on the server; its page says how.</p>
             <div className="grant-admin-shortcuts" aria-label="Administration task shortcuts">
               <Button variant="secondary" onClick={() => window.location.assign('/security')}>
                 My account & MFA
@@ -731,6 +731,7 @@ export function Security({
   onSignedOut: () => void;
   onRefresh: () => Promise<void>;
 }) {
+  const local = (value: string) => when(Date.parse(value) / 1000);
   const [sessions, setSessions] = useState<readonly AuthSessionSummary[]>([]);
   const [material, setMaterial] = useState<{ secret: string; otpauth_uri: string } | null>(null);
   const [codes, setCodes] = useState<string[]>([]);
@@ -806,7 +807,9 @@ export function Security({
       <Card title="Active sessions">
         <SessionList
           {...grantRc50SessionDiscovery}
-          sessions={sessions}
+          sessions={sessions.map((session) => ({ ...session, createdAt: local(session.createdAt),
+            ...(session.lastSeenAt ? { lastSeenAt: local(session.lastSeenAt) } : {}),
+            ...(session.expiresAt ? { expiresAt: local(session.expiresAt) } : {}) }))}
           onRevoke={(id) =>
             task.run(async () => {
               await authAdapter.revokeSession!(id);

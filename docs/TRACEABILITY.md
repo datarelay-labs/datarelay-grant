@@ -25,7 +25,7 @@ product or provider.
 | G10A decisions from mail | `decision_links.py`, `decision_otp.py`, `decision_mfa.py`, `decision_link_reissue.tsx` | S B I | Mail read in two mailboxes of a real provider |
 | G11 DataRelay execution | `client.py`, `consumer_guard.py`, consume/result API | S I | X: Control's current candidate has no guard and no way to ask Grant ([G11](G11_EXTERNAL_ACCEPTANCE.md)) |
 | G11 Stellar Cyber | Same request API, `feedback_guard.py` | S | X: no approved test tenant or receiver |
-| G12 package and lifecycle | `schema_contract.py`, `db.py`, `deploy/grantctl.py`, `tools/build_candidate.py` | S I | Release approval, choice between the two license proposals (#103, #104) |
+| G12 package and lifecycle | `schema_contract.py`, `db.py`, `deploy/grantctl.py`, `tools/build_candidate.py` | S I | Release approval, one license for all DataRelay products |
 | PF-01/02 Foundation and shared shell | `web/foundation*.lock.json`, `grant_control_*` | S B I | Hosted web CI needs the owner to set up Foundation read access |
 | PF-03 accounts, roles, MFA, sessions, networks | `account_admin.py`, `totp.py`, `management_access.py`, `access_administration.tsx` | S B I | – |
 | PF-04 host settings | Read-only facts | S B I | HTTPS, SMTP and database restore stay with the server operator |
@@ -59,4 +59,8 @@ product or provider.
 | Two administrators could overwrite each other's verification minimum or branding | A stricter setting could be lost unnoticed | The older change is refused; `test_setting_conflicts.py` |
 | Messages used internal words such as "PUT", "CAS" and codes | A first-time user could not tell what to do | Plain wording; unit and browser tests |
 | The package did not contain the licenses of the code compiled into the console | Those licenses require it | `THIRD-PARTY-NOTICES.txt`; `test_candidate_integrity.py` |
+| A list of 100 requests asked the database 700 times, every request read the schema again, and all readers together took the processor from whoever was writing | With 50 people at work a submission took 1.6 seconds on two free cores and up to 11 on a busy host, where some were refused | One set of queries per page, connections kept open, two readers at a time; `test_request_rate_limits.py`, load profile |
+| The sign-in page and System management described DataRelay Control | A customer could not tell which product this is | Grant's own words in the shared pages; `login.spec.ts`, `login.test.ts` |
+| For administrators "New request" also marked "All requests" in the menu | Two current pages | One entry on every page; `grant-control-shell-consumer.test.ts` |
+| An approver had to pass all status details before reaching Approve and Deny, and "Review message" was the most prominent button | Slow and easy to miss, above all on a phone | The decision follows the exact action; `request-grant-scope.test.ts` |
 | Dependencies with known vulnerabilities | cryptography, Pillow, certifi, OpenTelemetry | Updated |

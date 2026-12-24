@@ -57,8 +57,6 @@
 .grant-detail-status-disclosure { border-top:1px solid var(--dr-border-divider); margin-top:1rem; padding-top:1rem; }
 .grant-detail-status-disclosure > summary { cursor:pointer; font-weight:700; padding:.4rem 0; }
 .grant-detail-status-disclosure > div { display:grid; gap:1rem; padding-top:1rem; }
-.grant-detail-next { margin:.75rem 0; display:flex; gap:.75rem; align-items:center; padding:.75rem 1rem; background:color-mix(in srgb,#3b82f6 10%,var(--dr-surface-raised)); border:1px solid var(--dr-border-default); border-radius:.65rem; }
-.grant-detail-next a { text-decoration:underline; font-weight:750; color:inherit; }
 @media(max-width:900px) { .grant-guided-cards {grid-template-columns:repeat(2,minmax(0,1fr));} }
 @media(max-width:680px) {
  .grant-guided-heading {align-items:flex-start;flex-direction:column;}

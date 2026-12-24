@@ -78,11 +78,15 @@ describe('P0-2E StrongDM/Teleport bounded authorization context',()=>{
   it('is mounted on real Request Detail below task action, not a standalone mockup',()=>{
     const html=renderToStaticMarkup(createElement(RequestDetailOverview,{
       row:{...baseline,state:'APPROVED',decision:'APPROVED',grant_until:2200000000},
-      canReplace:false,navigate:()=>undefined,
+      canReplace:false,navigate:()=>undefined,beforeStatus:'What the approver does next',
     }));
     expect(html).toContain('Execution grant scope and validity');
     expect(html.indexOf('Exact action requiring approval')).toBeLessThan(
       html.indexOf('Execution grant scope and validity'));
+    expect(html.indexOf('What the approver does next')).toBeGreaterThan(
+      html.indexOf('Exact action requiring approval'));
+    expect(html.indexOf('What the approver does next')).toBeLessThan(
+      html.indexOf('Decision status and deadline'));
     expect(html).toContain('Grant expires (server recorded)');
     expect(html).not.toContain('Execute</button>');
   });

@@ -221,7 +221,7 @@ export function RequestCollaboration({
       </div>)}
       {!row.comments?.length && <p>No comments yet. Participants can ask questions or supply safe context.</p>}
     </div>
-    <Form label="Review message" busy={task.busy || needsFreshRead} onSubmit={reviewMessage}>
+    <Form label="Review message" variant="secondary" busy={task.busy || needsFreshRead} onSubmit={reviewMessage}>
       <Select label="Message purpose" value={selectedKind} onChange={(value) => {
         setKind(value as CommentKind); setReviewed(null); setReviewError(''); task.setNotice('');
       }}>

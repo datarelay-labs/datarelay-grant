@@ -488,17 +488,10 @@ export function RequestDetail({ id, user, navigate }: { id: string; user: User; 
  const canReplace = row &&
   (row.state === 'CANCELLED' || (row.state === 'EXPIRED' && row.collaboration_state === 'CHANGES_REQUESTED')) &&
   (row.requester_id === user.id || user.role === 'admin');
- return <div className="grant-stack">{task.feedback}
- {loadError && <Alert tone="warning" title="Unable to load this request">{loadError}</Alert>}
- {!row && !loadError && <p role="status" className="grant-intake-field-guide">Loading request details…</p>}
- <div className="grant-actions"><RequestTaskBackLink row={row} user={user} navigate={navigate} /><Button variant="secondary" disabled={task.busy} onClick={()=>void task.run(async()=>{
- const accepted = await load();
- if (accepted && resendGate.current.readSucceeded()) setResendAttempted([]);
- })}>Refresh</Button></div>{row && <>
- <RequestDetailOverview row={row} canReplace={Boolean(canReplace)} navigate={navigate} />
- {row.escalation && <Card title="Escalation status"><dl className="grant-facts"><dt>Escalation target</dt><dd>{row.escalation.target_group_id ? 'Approver group' : 'Approver'} · {row.escalation.target_members.length} member(s)</dd><dt>Escalation due</dt><dd>{when(row.escalation.due_at)}</dd><dt>Applied at</dt><dd>{when(row.escalation.fired_at)}</dd></dl><p>Escalation changes only who may decide; it never executes the requested action.</p></Card>}
- {decisionMustRefresh && !task.busy && <Alert tone="warning" title="Refresh required before another decision">A human decision or cancellation was attempted. A possible server write is never repeated automatically. Use Refresh to load the current request before reviewing another action.</Alert>}
- {(canDecide || canCancel) && !decisionMustRefresh && <section id="grant-decision-actions" aria-label="Choose a reviewed decision"><Card title="Explicit decision">
+ const decision = decisionMustRefresh ? !task.busy && <Alert tone="warning" title="Refresh required before another decision">A human decision or cancellation was attempted. A possible server write is never repeated automatically. Use Refresh to load the current request before reviewing another action.</Alert>
+ : row && (canDecide || canCancel) && <section id="grant-decision-actions" aria-label="Choose a reviewed decision"><Card
+  title={canDecide ? 'Your decision' : 'Cancel this request'}
+  description={canDecide ? `Decide by ${when(row.deadline)}. You confirm your choice in a second step.` : undefined}>
   <TextArea label="Decision or cancellation reason (maximum 2000 characters)"
     value={reason} onChange={(value) => { setReason(value); setReviewed(null); }} />
   {reason.length > 2000 && <Alert tone="warning" title="Reason is too long">
@@ -506,7 +499,7 @@ export function RequestDetail({ id, user, navigate }: { id: string; user: User; 
   </Alert>}
   <div className="grant-actions">
     {canDecide && (['APPROVED','HELD','DENIED'] as Outcome[]).map((choice) =>
-      <Button key={choice} variant={choice==='DENIED'?'danger':'secondary'}
+      <Button key={choice} variant={choice==='APPROVED'?'primary':choice==='DENIED'?'danger':'secondary'}
         disabled={task.busy || reason.length > 2000}
         onClick={()=>chooseForReview(choice)}>
         {choice==='APPROVED'?'Approve':choice==='HELD'?'Hold':'Deny'}
@@ -521,8 +514,18 @@ export function RequestDetail({ id, user, navigate }: { id: string; user: User; 
       decisionReviewTrigger.current?.focus({ preventScroll: true });
       decisionReviewTrigger.current = null;
     }} />
- </Card></section>}
- {row.predecessor_id && <RevisionComparison requestId={row.id} />}
+ </Card></section>;
+ return <div className="grant-stack">{task.feedback}
+ {loadError && <Alert tone="warning" title="Unable to load this request">{loadError}</Alert>}
+ {!row && !loadError && <p role="status" className="grant-intake-field-guide">Loading request details…</p>}
+ <div className="grant-actions"><RequestTaskBackLink row={row} user={user} navigate={navigate} /><Button variant="secondary" disabled={task.busy} onClick={()=>void task.run(async()=>{
+ const accepted = await load();
+ if (accepted && resendGate.current.readSucceeded()) setResendAttempted([]);
+ })}>Refresh</Button></div>{row && <>
+ <RequestDetailOverview row={row} canReplace={Boolean(canReplace)} navigate={navigate}
+  beforeStatus={<>{row.predecessor_id && <RevisionComparison requestId={row.id} />}{canDecide && decision}</>} />
+ {row.escalation && <Card title="Escalation status"><dl className="grant-facts"><dt>Escalation target</dt><dd>{row.escalation.target_group_id ? 'Approver group' : 'Approver'} · {row.escalation.target_members.length} member(s)</dd><dt>Escalation due</dt><dd>{when(row.escalation.due_at)}</dd><dt>Applied at</dt><dd>{when(row.escalation.fired_at)}</dd></dl><p>Escalation changes only who may decide; it never executes the requested action.</p></Card>}
+ {!canDecide && decision}
  <RequestCollaboration row={row} user={user} onRecorded={(updated) => {
    if (acceptCurrentRequestMutation(readGate.current, id, updated, setRow)) setReviewed(null);
  }} />

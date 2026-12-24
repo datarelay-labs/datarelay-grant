@@ -285,7 +285,7 @@ describe('RequestDetail and reviewer evidence share server-authoritative progres
       ],
     });
     expect(approvalProgressLabel(row)).toBe('1 of 2 approved');
-    expect(approvalWaitingLabel(row)).toBe('APPROVERS · Production: Reviewer B');
+    expect(approvalWaitingLabel(row)).toBe('Approvers · Production: Reviewer B');
     expect(markup(row, false)).toContain(approvalProgressLabel(row));
     expect(approvalProgressLabel(request({ decisions: [] }))).toBe('Approval progress unavailable');
   });

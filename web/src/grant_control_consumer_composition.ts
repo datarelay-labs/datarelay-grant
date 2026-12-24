@@ -63,6 +63,6 @@ export function grantControlConsumerAdministration(
       canManage: admin,
     },
     groups,
-    purpose: 'Shared Control Administration interface with Grant-owned tasks. Unsupported native host and account privileges remain unavailable.',
+    purpose: 'Choose a task to manage who may use Grant, how people sign in and how messages are sent.',
   };
 }

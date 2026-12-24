@@ -11,6 +11,12 @@ source, plain wording and conflict protection in the console, use with a screen 
 touch and zoom, shorter waiting times under load, removal of sent mail text, and the
 license texts of compiled dependencies.
 
+A third step on the same day: the sign-in page and System management speak of Grant, one
+menu entry is current at a time, and the decision follows the exact action. Submissions
+no longer wait for people who are reading. The build takes one additional shared package
+instead of a second set, web tests that need no private package run without a secret, and
+the governance floor runs for every pull request.
+
 Not available in the console, and shown as such: audit retention, SMTP and HTTPS
 settings, database restore. Not accepted: real mail provider, installed DataRelay
 Control, Stellar Cyber, production use and release.

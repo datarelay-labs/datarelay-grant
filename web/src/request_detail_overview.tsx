@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Card } from '@datarelay-labs/foundation';
 import { when } from './common';
 import { RequestActionSummary } from './request_action_summary';
@@ -13,11 +14,13 @@ import type { RequestRow } from './types';
  * This component is read-only, and cannot approve or execute anything.
  */
 export function RequestDetailOverview({
-  row, canReplace, navigate,
+  row, canReplace, navigate, beforeStatus,
 }: {
   row: RequestRow;
   canReplace: boolean;
   navigate: (path: string) => void;
+  /** What an approver reads and does next, right after the exact action. */
+  beforeStatus?: ReactNode;
 }) {
   return (
     <>
@@ -29,19 +32,13 @@ export function RequestDetailOverview({
         </div>
       </section>
       <RequestActionSummary row={row} canReplace={canReplace} navigate={navigate} />
+      {beforeStatus}
       <Card
         title="Decision status and deadline"
         description="Current approval progress and who must act. Approval, delivery and external execution remain separate."
       >
         <RequestWorkflowGuide row={row} />
         <RequestGrantScope row={row} />
-        {row.viewer_can_decide === true && ['AWAITING', 'HELD'].includes(row.state)
-          && row.collaboration_state === 'OPEN' && row.deadline * 1000 > Date.now() && (
-          <div className="grant-detail-next">
-            <strong>Your next step</strong>
-            <a href="#grant-decision-actions">Review the action, then choose Approve, Hold or Deny ↓</a>
-          </div>
-        )}
         {row.requester_id && row.viewer_can_decide !== true &&
           ['AWAITING', 'HELD'].includes(row.state) && (
           <p className="grant-intake-field-guide">Waiting for an assigned reviewer. Track the decision and delivery here; creating a request did not execute the action.</p>
