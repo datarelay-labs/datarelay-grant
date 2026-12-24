@@ -2079,6 +2079,9 @@ class Core:
 
         if view in VIEW_CONDITIONS:
             clauses.append(VIEW_CONDITIONS[view])
+        if view == "requester":
+            clauses.append("requests.requester_id=?")
+            args.append(actor.id)
         for value, column in (
             (state, "requests.state"),
             (collaboration_state, "requests.collaboration_state"),

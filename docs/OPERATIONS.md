@@ -200,7 +200,7 @@ NOT a disaster-recovery restore: it intentionally excludes credentials,
 current requests, execution state and full installation identity. Never
 restore a customer installation from a v2 configuration bundle.
 
-Backup/restore and schema-v16 upgrade checks must retain historical audit,
+Backup/restore and schema-v17 upgrade checks must retain historical audit,
 versioned policies, imported Drafts and full message templates, request
 action fingerprints, approver groups, delegations, comments and credential
 status. Isolated database copies are not evidence that external execution
@@ -458,7 +458,7 @@ If a change-request deadline expires, the requester may create a new linked
 replacement without cancelling the now-expired original. Every replacement
 requires fresh action-bound approval; the original timeline remains immutable.
 
-The current development candidate uses additive schema v16:
+The current development candidate uses additive schema v17:
 v8 is the prior collaboration baseline, v9 introduces durable approval
 assignments and policy-versioned Deny reasons, v10 adds protected email PIN
 issuance and confirmation, v11 introduces customer verification snapshots
@@ -467,8 +467,8 @@ account TOTP evidence bound to a live signed-in session, v13 adds versioned
 visual notification design/publication and immutable asset metadata, v14
 adds durable reviewed notification test-send attempts, and v15 adds only
 presentation metadata for the platform display-timezone default and optional
-per-user IANA timezone override. v16 adds indexes only. Persisted business timestamps remain UTC.
-Legacy v1-v15 schemas migrate forward through supported steps, including re-entry safety for
+per-user IANA timezone override. v16 and v17 add indexes only. Persisted business timestamps remain UTC.
+Legacy v1-v16 schemas migrate forward through supported steps, including re-entry safety for
 previously added columns. Existing persisted requests do NOT
 automatically acquire fresh loginless decision links on migration.
 Back up before a non-disposable upgrade and validate on an isolated
@@ -528,20 +528,28 @@ cores free for Grant:
 | Ready again after a restart | 30 seconds |
 | Failed or refused requests | None |
 
-Measured on 2026-12-24 with two processor cores shared with the load profile itself, 95 %
-of cases, no failed request:
+These limits are conditions for passing; what follows are conditions of measuring. The
+load profile reports the two separately. Everyone works without a pause for 45 seconds:
+each requester submits and opens their own list, each approver opens the inbox and decides,
+an administrator searches the audit. Real people pause, so 50 of them ask for much less.
+
+Measured on 2026-12-24, 20,000 stored requests, 95 % of cases, no failed request:
 
 | | Nine requesters and nine approvers | 25 and 25 |
 | --- | --- | --- |
-| Submitting while everyone else works | 0.05 seconds | 0.4 seconds |
-| Opening the inbox at that time | 0.03 seconds | 0.3 seconds |
-| Deciding | 0.1 seconds | 0.1 seconds |
-| Signing in, all at once | 1.0 seconds | 1.0 seconds |
-| Requests answered per second | 116 | 173 |
+| **Two cores, shared with the load profile itself** | | |
+| Submitting / deciding | 0.06 / 0.06 seconds | 0.3 / 0.3 seconds |
+| Opening the inbox / one's own requests | 0.04 / 0.04 seconds | 0.2 / 0.2 seconds |
+| Requests answered per second | 176 | 191 |
+| **Development server of 2012, half used by other programs, worst of the runs** | | |
+| Submitting / deciding | 1.4 / 1.2 seconds | 1.5 / 1.5 seconds |
+| Opening the inbox / one's own requests | 0.6 / 0.6 seconds | 1.2 / 1.2 seconds |
+| Requests answered per second | 38 to 50 | 48 to 54 |
 
-On a host whose processors are fully used by other programs these times are longer; no
-request fails. Grant uses one core for its own code, so a faster core helps more than
-additional ones.
+Signing in takes about one second when everyone does it at once. The two seconds for
+submitting and deciding are met in every one of these runs, also with 25 and 25; the owner
+has not accepted that number yet. Grant uses one core for its own code, so a faster core
+helps more than additional ones.
 
 ## Mail text of finished requests
 
@@ -664,12 +672,16 @@ nothing else. The owner sets up one of these:
 1. **GitHub App (recommended).** Its key does not expire and belongs to no person;
    each run makes a token that reads this one repository and is revoked afterwards.
    Create an organization App with the repository permission *Contents: read-only*,
-   no webhook, installable on this organization only. Install it on
+   no webhook, installable on this organization only
+   ([form with these values filled in](https://github.com/organizations/datarelay-labs/settings/apps/new?name=datarelay-grant-ci&url=https://github.com/datarelay-labs/datarelay-grant&public=false&webhook_active=false&contents=read)).
+   Install it on
    `datarelay-product-foundation` only. In this repository's Actions settings, store
    its client ID as the variable `FOUNDATION_APP_CLIENT_ID` and a generated private
    key as the secret `FOUNDATION_APP_PRIVATE_KEY`.
 2. **Fine-grained personal token.** Resource owner `datarelay-labs`, only
-   `datarelay-product-foundation`, *Contents: read-only*. Store it as the secret
+   `datarelay-product-foundation`, *Contents: read-only*
+   ([form with these values filled in](https://github.com/settings/personal-access-tokens/new?name=grant-ci-foundation-read&target_name=datarelay-labs&expires_in=90&contents=read);
+   choose the repository there). Store it as the secret
    `FOUNDATION_READ_TOKEN` and replace it before it expires. It is used only while
    `FOUNDATION_APP_CLIENT_ID` is not set.
 

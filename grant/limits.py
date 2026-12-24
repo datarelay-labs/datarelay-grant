@@ -3,9 +3,17 @@
 import threading
 import time
 
+from anyio import CapacityLimiter
+
 from .errors import GrantError
 
 CALLER_REQUESTS_PER_MINUTE = 600
+# Python runs one thread at a time. With forty requests at work, the usual number, each
+# one that asked the database had to wait for all others to get the processor back, even
+# while it held the write lock. The rest now wait before they start.
+REQUESTS_AT_WORK = 8
+# A test mail waits for another server; it must not take a place from other requests.
+TEST_MAILS = CapacityLimiter(2)
 
 
 class RequestCounter:

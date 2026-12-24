@@ -33,6 +33,7 @@ from cryptography.fernet import Fernet
 
 ROOT = Path(__file__).resolve().parents[2]
 PASSWORD = "LoadProfile1!"
+TARGETS = ("submit under load", "decide under load", "inbox under load", "my requests under load")
 events: list[str] = []
 mail: list[str] = []
 callback_status = {"code": 202}
@@ -165,7 +166,9 @@ class Person:
         headers = {"x-forwarded-for": f"10.{number >> 16 & 255}.{number >> 8 & 255}.{number & 255}"}
         if token:
             headers["authorization"] = "Bearer " + token
-        self.http = httpx.Client(base_url=site.origin, headers=headers, timeout=60)
+        # The service closes an idle connection after five seconds, so stop using it earlier.
+        self.http = httpx.Client(base_url=site.origin, headers=headers, timeout=60,
+                                 limits=httpx.Limits(keepalive_expiry=2))
         self.metrics = metrics
 
     def call(self, name: str, method: str, path: str, **kwargs) -> httpx.Response:
@@ -240,6 +243,10 @@ def run(site: Installation, people: int, per_person: int, soak: int, history: in
         "name": "All approvers", "integration_id": integration, "action_kind": "load.all",
         "approver_id": accounts["approver0"], "approval_mode": "ALL",
         "approver_group_id": group}))
+    # Everyone decides something of their own while everyone else works.
+    own = [activate(created("/profiles", {
+        "name": f"Own work {i}", "integration_id": integration, "action_kind": f"load.own.{i}",
+        "approver_id": accounts[f"approver{i}"]})) for i in range(people)]
     token = created("/integrations/tokens", {"integration_id": integration, "scopes": [
         "request:create", "request:read", "grant:consume", "result:write"]})["token"]
 
@@ -385,20 +392,33 @@ def run(site: Installation, people: int, per_person: int, soak: int, history: in
     def writer(index: int) -> None:
         sequence = 0
         while time.time() < stop_at:
-            body = intake(single, f"mixed-{index}-{sequence}")
-            code = requesters[index].call(
-                "submit under load", "POST", "/requests", json=body).status_code
-            lost[code] += 1
+            body = intake(own[index], f"mixed-{index}-{sequence}")
+            body["action"]["kind"] = f"load.own.{index}"
+            lost[requesters[index].call(
+                "submit under load", "POST", "/requests", json=body).status_code] += 1
+            lost[requesters[index].call(
+                "my requests under load", "GET", "/requests?view=requester&limit=50").status_code] += 1
             sequence += 1
             time.sleep(0.2)
+
+    def approver(index: int) -> None:  # Pages of 50, as the console reads them.
+        while time.time() < stop_at:
+            inbox = approvers[index].call("inbox under load", "GET", "/requests?view=needs&limit=50")
+            lost[inbox.status_code] += 1
+            mine = [row for row in inbox.json() if row["external_id"].startswith(f"mixed-{index}-")]
+            if mine:
+                lost[approvers[index].call(
+                    "decide under load", "POST", f"/requests/{mine[-1]['id']}/decision",
+                    json={"decision": "APPROVED", "expected_revision": mine[-1]["revision"]},
+                ).status_code] += 1
+            time.sleep(0.12)
 
     audit_before = site.query("SELECT COUNT(*) FROM audit WHERE action='request.created'")[0][0]
     count_before = site.query("SELECT COUNT(*) FROM requests")[0][0]
     began = site.usage()
     parallel(people * 2 + 2, [
         *[lambda i=i: writer(i) for i in range(people)],
-        *[lambda i=i: reader(approvers[i], "/requests?view=needs", "inbox under load")
-          for i in range(people)],
+        *[lambda i=i: approver(i) for i in range(people)],
         # One person: together these two stay below the limit for one address.
         lambda: reader(admin, "/admin/audit/search", "audit under load", 0.25),
         lambda: reader(admin, "/admin/health", "health under load", 0.25)])
@@ -406,6 +426,10 @@ def run(site: Installation, people: int, per_person: int, soak: int, history: in
     audited = (site.query("SELECT COUNT(*) FROM audit WHERE action='request.created'")[0][0]
                - audit_before)
     checks["P-007 every request under load is audited"] = made == audited and made > 0
+    decided = metrics.codes.get("decide under load", Counter())[200]
+    checks["P-007 every decision under load is recorded once"] = decided > 0 and decided == site.query(
+        "SELECT COUNT(*) FROM request_decisions d JOIN requests r ON r.id=d.request_id"
+        " WHERE r.external_id LIKE 'mixed-%'")[0][0]
     checks["P-007 no rejected or failed work under load"] = set(lost) <= {200, 202}
     result["mixed_requests_per_second"] = round(sum(lost.values()) / soak, 1)
     result["under_load"] = {"start": began, "end": site.usage()}
@@ -435,7 +459,10 @@ def main() -> None:
     parser.add_argument("--soak", type=int, default=60, help="seconds of mixed load")
     parser.add_argument("--history", type=int, default=20_000)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--target-p95", type=float, default=2.0,
+                        help="seconds within which 95 %% of submissions, decisions and lists should end")
     args = parser.parse_args()
+    before = [round(value, 1) for value in os.getloadavg()]
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="grant-load-") as scratch:
         site = Installation(Path(scratch))
@@ -448,6 +475,20 @@ def main() -> None:
         finally:
             if site.process and site.process.poll() is None:
                 site.process.kill()
+    # How it was measured and what is asked for are two things. A target that is not met does
+    # not make the run invalid, and a met one says nothing about another host.
+    report["conditions"] = {
+        "requesters": args.people, "approvers": args.people, "seconds": args.soak,
+        "stored_requests": args.history, "processor_cores": os.cpu_count(),
+        "load_average": [before, [round(value, 1) for value in os.getloadavg()]],
+        "same_host": "the load profile itself, a mail server and a callback receiver",
+    }
+    limit = args.target_p95 * 1000
+    report["target"] = {
+        "p95_ms": limit, "status": "tentative, not accepted by the owner",
+        "results": {name: {"p95_ms": report["latency"][name]["p95_ms"],
+                           "met": report["latency"][name]["p95_ms"] <= limit}
+                    for name in TARGETS}}
     report["qualification"] = "MEASURED_NOT_NUMERICALLY_QUALIFIED"
     text = json.dumps(report, indent=2)
     if args.output:

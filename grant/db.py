@@ -20,7 +20,7 @@ from .errors import GrantError
 from .mail_templates import DEFAULT_EVENT_TEMPLATES, DEFAULT_MAIL_TEMPLATE
 from .schema_contract import SchemaContractError, verify_installation
 
-CURRENT_SCHEMA_VERSION = 16
+CURRENT_SCHEMA_VERSION = 17
 BUSY_SECONDS = 10
 # Python runs one thread at a time and shares that time among all that are ready. With
 # twenty inboxes loading at once, a submission got a twentieth of it while it held the
@@ -305,7 +305,8 @@ CREATE INDEX IF NOT EXISTS outbox_request ON outbox(request_id,created_at);
 CREATE INDEX IF NOT EXISTS requests_recent ON requests(created_at,id);
 CREATE INDEX IF NOT EXISTS requests_open ON requests(state,deadline);
 CREATE INDEX IF NOT EXISTS audit_recent ON audit(at,id);
-PRAGMA user_version=16;
+CREATE INDEX IF NOT EXISTS requests_requester ON requests(requester_id,created_at,id);
+PRAGMA user_version=17;
 """
 
 
@@ -901,6 +902,13 @@ class Database:
         ):
             conn.execute(f"CREATE INDEX IF NOT EXISTS {name} ON {columns}")
         conn.execute("PRAGMA user_version=16")
+
+    @staticmethod
+    def _migrate_v16_to_v17(conn: sqlite3.Connection) -> None:
+        # Index only. Without it, a person's own requests were found by reading all requests.
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS requests_requester ON requests(requester_id,created_at,id)")
+        conn.execute("PRAGMA user_version=17")
 
     def connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(

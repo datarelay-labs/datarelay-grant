@@ -220,3 +220,29 @@ def test_writing_does_not_copy_the_whole_log_back_every_time(env):
             audit(conn, None, env.users["admin"]["id"], "test.event")
         assert log.exists() and log.stat().st_size > 0
     assert not log.exists()
+
+
+def test_a_mail_server_that_does_not_answer_keeps_nobody_else_waiting(env, monkeypatch):
+    monkeypatch.setattr("grant.app.REQUESTS_AT_WORK", 1)
+    asked, answer = threading.Event(), threading.Event()
+
+    def silent(*_arguments):
+        asked.set()
+        answer.wait(20)
+
+    monkeypatch.setattr("grant.transport.send_email", silent)
+    with TestClient(env.app) as service:
+        login = service.post("/api/v1/auth/login", json={"username": "admin", "password": env.password})
+        headers, results = {"x-csrf-token": login.json()["csrf"]}, []
+        mail = threading.Thread(target=lambda: results.append(
+            service.post("/api/v1/admin/mail-test", headers=headers).status_code))
+        mail.start()
+        assert asked.wait(5)
+        others = threading.Thread(target=lambda: results.append(service.get(HEALTH).status_code))
+        others.start()
+        others.join(5)
+        answered_meanwhile = list(results)
+        answer.set()
+        mail.join(10)
+        others.join(10)
+    assert answered_meanwhile == [200] and results == [200, 200]

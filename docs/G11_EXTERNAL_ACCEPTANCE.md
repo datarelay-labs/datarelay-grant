@@ -6,7 +6,7 @@ Product Standard, Roadmap G11, Integration Contract, Full User E2E.
 
 ## 2026-12-24 what is needed to run X-001 to X-009
 
-**Control.** Its current candidate, Draft PR #476 (`efc79a8`, installed on
+**Control.** Its current candidate, Draft PR #476 (last checked at `8635329`, installed on
 `dev-drcontrol` and still being developed), has no Grant guard. The guard of
 PR #420 does not merge with it. A private trial merge that was never pushed (migration
 moved behind Control's newest one) passed the 200 replay and ledger tests of both
@@ -19,7 +19,19 @@ has to:
    quarantine. Today only logs that a test reserved are protected; all others are sent;
 3. add the Grant address, integration credential and approval type to its settings, a
    button that submits the request, and the report of the result;
-4. name an installed test Control with a destination that may receive test data.
+4. bind the destination's address, or its revision, into the approved action. Today the
+   action names log, route and destination only by number, so the address behind the
+   number can change between approval and sending;
+5. let a reservation that never sent go again when its approval was denied, withdrawn or
+   expired. Today the log stays reserved for ever: it can neither be sent in the ordinary
+   way nor be put to a second approval;
+6. refuse when the ledger table is missing after it once existed. Today a missing table
+   means "not protected";
+7. show the approver names, not only numbers, in title and reason;
+8. name an installed test Control with a destination that may receive test data.
+
+Grant needs no change for these: an action takes any parameters, and all of them are part
+of what is approved and consumed.
 
 **Stellar Cyber.** Requests go out through the Universal Webhook Responder. Its body can
 contain fields of the alert, so tenant, case and alert reference can be sent with the
@@ -55,6 +67,23 @@ or checkout in use was touched.
   credential without the needed scope, and a second consume.
 - An approved request delivered once: the receiver counted one delivery and the
   stream checkpoint did not change.
+
+Repeated on 2026-12-24 with that guard on top of Control `8635329` (a private trial merge,
+never pushed), with a temporary PostgreSQL cluster and real HTTP between a real
+Grant process, Control's own code and a receiver on the same host:
+
+| Case | Result |
+| --- | --- |
+| Approved once | One message, reported and confirmed on both sides |
+| Approval expired, withdrawn, for another target, or another system's or a revoked credential | Refused, nothing sent |
+| The same operation twice at once | One message; the other attempt is refused |
+| A second execution of one approval | Refused by Control's ledger and by Grant (409) |
+| Withdrawn between Control's check and its claim | Refused by Grant, nothing sent |
+| Grant not reachable, or its answer to the claim lost | Nothing sent, and no automatic second attempt |
+| Crash after the attempt was noted, before sending | Nothing sent again; both sides keep "unknown" |
+| Receiver breaks off without an answer | One message; "unknown" on both sides, no second attempt |
+| "Unknown" settled by reading the receiver | Final on both sides; a contradicting report is refused |
+| Ordinary replay of a protected log | Refused |
 
 This is **not** X-001 to X-005. Control's own replay endpoint is not guarded in that pull
 request, it conflicts with `main-v2`, and no installed Control took part. Needed from the

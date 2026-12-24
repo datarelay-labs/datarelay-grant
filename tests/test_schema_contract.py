@@ -322,7 +322,7 @@ def test_failed_upgrade_rolls_back_to_the_exact_previous_installation(
         raise RuntimeError("DISPOSABLE_LAST_STEP_FAILURE")
 
     with monkeypatch.context() as patch:
-        patch.setattr(Database, "_migrate_v15_to_v16", staticmethod(interrupted))
+        patch.setattr(Database, "_migrate_v16_to_v17", staticmethod(interrupted))
         with pytest.raises(RuntimeError, match="DISPOSABLE_LAST_STEP_FAILURE"):
             Database(source)
     assert Database.inspect_existing(source) == (version, "0")
@@ -341,6 +341,8 @@ def test_request_history_is_read_through_indexes(tmp_path):
             ("SELECT id FROM outbox WHERE request_id='r' ORDER BY created_at,id", "outbox_request"),
             ("SELECT * FROM requests ORDER BY created_at DESC,id DESC LIMIT 100", "requests_recent"),
             ("SELECT * FROM audit ORDER BY at DESC,id DESC LIMIT 50", "audit_recent"),
+            ("SELECT id FROM requests WHERE requester_id='u' ORDER BY created_at DESC,id DESC",
+             "requests_requester"),
         ):
             plan = " ".join(row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + query))
             assert index in plan, plan

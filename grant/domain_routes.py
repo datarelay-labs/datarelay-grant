@@ -2,6 +2,7 @@
 
 from typing import Literal
 
+from anyio import to_thread
 from fastapi import Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 
@@ -14,6 +15,7 @@ from .email_publication import (
     review_publication,
 )
 from .integration_diagnostics import configuration_manifest, diagnostics
+from .limits import TEST_MAILS
 from .management_access import client_address
 from .models import (
     ApproverGroup,
@@ -391,8 +393,9 @@ def register_domain(app, actor, human, reader):
         return core.preview_notification(actor(request), ident, body)
 
     @app.post("/api/v1/notification-template-sets/{ident}/test-send")
-    def test_notification(ident: str, body: NotificationTestSend, request: Request):
-        return core.test_notification(actor(request), ident, body)
+    async def test_notification(ident: str, body: NotificationTestSend, request: Request):
+        return await to_thread.run_sync(
+            lambda: core.test_notification(actor(request), ident, body), limiter=TEST_MAILS)
 
     @app.get("/api/v1/notification-template-sets/{ident}/test-send-attempts/{attempt_id}")
     def notification_test_send_attempt(ident: str, attempt_id: str, request: Request):

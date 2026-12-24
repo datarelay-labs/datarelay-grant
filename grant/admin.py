@@ -3,6 +3,7 @@
 import json
 from typing import Literal
 
+from anyio import to_thread
 from fastapi import Query, Request, Response
 
 from . import __version__
@@ -21,6 +22,7 @@ from .db import audit
 from .display_timezone import admin_projection, update_default
 from .errors import GrantError
 from .foundation_delivery import notification_destinations
+from .limits import TEST_MAILS
 from .management_access import client_address
 from .management_access import read as read_access
 from .management_access import update as update_access
@@ -305,7 +307,10 @@ def register_admin(app, actor):
         return app.openapi()
 
     @app.post("/api/v1/admin/mail-test")
-    def mail_test(request: Request):
+    async def mail_test(request: Request):
+        return await to_thread.run_sync(send_mail_test, request, limiter=TEST_MAILS)
+
+    def send_mail_test(request: Request):
         from .db import json_text, uid
         from .transport import require_transport_unpaused, send_email
 

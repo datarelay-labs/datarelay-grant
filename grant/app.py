@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from http import HTTPStatus
 from urllib.parse import urlsplit
 
+from anyio import to_thread
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -19,7 +20,7 @@ from .config import Settings
 from .core import Core
 from .db import Database
 from .errors import GrantError
-from .limits import CALLER_REQUESTS_PER_MINUTE, RequestCounter
+from .limits import CALLER_REQUESTS_PER_MINUTE, REQUESTS_AT_WORK, RequestCounter
 from .management_access import client_address
 from .transport import Worker
 
@@ -103,6 +104,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app):
+        to_thread.current_default_thread_limiter().total_tokens = REQUESTS_AT_WORK
         with db.kept_open():
             async with running():
                 yield

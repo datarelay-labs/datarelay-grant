@@ -17,6 +17,10 @@ no longer wait for people who are reading. The build takes one additional shared
 instead of a second set, web tests that need no private package run without a secret, and
 the governance floor runs for every pull request.
 
+A fourth step on the same day: half the waiting time with many people at work and a large
+history (eight requests at a time, schema v17 with one more index), no claim lost on a
+connection the server is closing, and every new commit searched for private files.
+
 Not available in the console, and shown as such: audit retention, SMTP and HTTPS
 settings, database restore. Not accepted: real mail provider, installed DataRelay
 Control, Stellar Cyber, production use and release.

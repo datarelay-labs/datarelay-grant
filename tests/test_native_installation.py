@@ -197,7 +197,7 @@ def test_version_that_does_not_start_returns_to_the_previous_one(site, packages)
 
 
 def newer_schema(broken: bool) -> list[tuple[str, str, str]]:
-    """A version that adds schema 16, optionally unable to serve."""
+    """A version that adds the next schema, optionally unable to serve."""
     step = CURRENT_SCHEMA_VERSION + 1
     edits = [
         ("grant/db.py", f"CURRENT_SCHEMA_VERSION = {step - 1}", f"CURRENT_SCHEMA_VERSION = {step}"),
