@@ -277,7 +277,7 @@ export function RequestCreationConfirmation({
         )}
       </dl>
       <p><strong>Action parameters</strong></p>
-      <pre>{JSON.stringify(payload.action.parameters, null, 2)}</pre>
+      <pre className="grant-action-value">{JSON.stringify(payload.action.parameters, null, 2)}</pre>
       <details>
         <summary>Source selectors and context</summary>
         <pre>{JSON.stringify(payload.source, null, 2)}</pre>

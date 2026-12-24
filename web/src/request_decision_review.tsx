@@ -120,7 +120,7 @@ export function RequestDecisionConfirmation({
         <dt>Request title</dt><dd>{reviewed.requestTitle}</dd>
         <dt>Operation</dt><dd>{reviewed.actionKind}</dd>
         <dt>Target</dt><dd>{reviewed.actionTarget}</dd>
-        <dt>Action parameters</dt><dd><pre>{reviewed.actionParametersJson}</pre></dd>
+        <dt>Action parameters</dt><dd><pre className="grant-action-value">{reviewed.actionParametersJson}</pre></dd>
         <dt>Acting user</dt><dd>{user.username}</dd>
         {reviewed.choice !== 'CANCELLED' && <><dt>Reviewing approval seat</dt><dd>{seat}</dd></>}
       </dl>

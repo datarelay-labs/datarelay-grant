@@ -6,32 +6,36 @@ Product Standard, Roadmap G11, Integration Contract, Full User E2E.
 
 ## 2026-12-24 what is needed to run X-001 to X-009
 
-**Control.** Its current candidate, Draft PR #476 (last checked at `8635329`, installed on
-`dev-drcontrol` and still being developed), has no Grant guard. The guard of
-PR #420 does not merge with it. A private trial merge that was never pushed (migration
-moved behind Control's newest one) passed the 200 replay and ledger tests of both
-branches, so the guard can be moved. Before X-001 to X-005 can run, the Control team
-has to:
+**Control.** Its current candidate, Draft PR #476 (last checked at `527fb8f`, installed on
+`dev-drcontrol` and still being developed), has no Grant guard. The guard of PR #420 does
+not merge with it and had two defects: an approval named the destination only by number, so
+its address could change between approval and sending, and a denied or expired reservation
+blocked its record for ever.
 
-1. take over the guard and place its migration after `0072`;
-2. ask the guard on **every** way that sends a stored log again: the replay endpoint
-   that #420 protects, the Replay Center (`execute_replay_event`) and the release from
-   quarantine. Today only logs that a test reserved are protected; all others are sent;
-3. add the Grant address, integration credential and approval type to its settings, a
-   button that submits the request, and the report of the result;
-4. bind the destination's address, or its revision, into the approved action. Today the
-   action names log, route and destination only by number, so the address behind the
-   number can change between approval and sending;
-5. let a reservation that never sent go again when its approval was denied, withdrawn or
-   expired. Today the log stays reserved for ever: it can neither be sent in the ordinary
-   way nor be put to a second approval;
-6. refuse when the ledger table is missing after it once existed. Today a missing table
-   means "not protected";
-7. show the approver names, not only numbers, in title and reason;
-8. name an installed test Control with a destination that may receive test data.
+A private trial branch on top of that candidate replaces the guard. It was never pushed;
+the Control team decides whether to take it over. In it
 
-Grant needs no change for these: an action takes any parameters, and all of them are part
-of what is approved and consumed.
+- an approval covers the record, the exact events and, for every destination, its number,
+  route, name, type, address and a version of everything else that decides where and how the
+  events arrive: full address, credentials, headers, format and prefix;
+- one gate in each of the three functions that send stored events (logs replay, Replay
+  Center, quarantine release) compares this with the values it is about to send, asks Grant,
+  claims once, notes the attempt and hands exactly the compared settings to the sender. A
+  test fails when a new place sends to a destination without being known;
+- repeats that fetch the source again (time range, checkpoint, backfill) are refused while
+  approvals are required, because nobody can approve events that are not known yet;
+- a reservation that never sent can be released when Grant has denied, expired or cancelled
+  it, or when what would be sent has changed. A new approval is needed then. After an attempt
+  nothing can be released or repeated: a result that is not proven stays "unknown" until a
+  person finds the events at the destination;
+- there are settings, operator endpoints for request, execution, release and confirmation, and
+  the result is reported to Grant.
+
+Before X-001 to X-005 can run, the Control team has to review and take over that branch,
+build a screen for these endpoints, install that version with the approval turned on, and name
+a stream and a destination that may receive test data. Grant needs no change: an action takes
+any parameters, and all of them are part of what is approved and consumed. Its pages show each
+destination with its address on lines of their own.
 
 **Stellar Cyber.** Requests go out through the Universal Webhook Responder. Its body can
 contain fields of the alert, so tenant, case and alert reference can be sent with the
@@ -41,9 +45,13 @@ HTTPS port 443 that accepts JSON and a user's API key as bearer token; a role ca
 limited to this one use. Grant can send there without a change: register the generated
 address, put `Authorization: Bearer <API key>` in the integration's delivery headers, and
 a failed delivery is repeated with the same event ID. Size limits and answers are only in
-the documentation for signed-in customers and must be checked on the deployed version. Needed: a test tenant, permission to create those two connectors
-and one role there, and a host name with a trusted certificate that the platform can
-reach. Nothing was sent to or read from a Stellar Cyber system.
+the documentation for signed-in customers and must be checked on the deployed version.
+On 2026-12-24 the owner's test platform was looked at without changing anything: version
+7.1.0, a webhook responder is in use there, and the form for a new XDR Connector offers a
+generated link, protocol, port, authentication, one tenant or a tenant field, a sample log
+for normalization, and a preview. Nothing was created or sent. Needed: the owner's
+permission to create those two connectors and one role in one named test tenant, and a host
+name with a trusted certificate that the platform can reach.
 
 | Scenario | Grant's side checked on an installed package | Still needs the real product |
 | --- | --- | --- |
@@ -68,28 +76,33 @@ or checkout in use was touched.
 - An approved request delivered once: the receiver counted one delivery and the
   stream checkpoint did not change.
 
-Repeated on 2026-12-24 with that guard on top of Control `8635329` (a private trial merge,
-never pushed), with a temporary PostgreSQL cluster and real HTTP between a real
-Grant process, Control's own code and a receiver on the same host:
+Repeated on 2026-12-24 with the new gate (private trial branch on Control `527fb8f`, never
+pushed): a real Grant process, Control's own API and a receiver, all over HTTP on one host, and
+a temporary PostgreSQL cluster. For logs replay, Replay Center and quarantine release each:
 
 | Case | Result |
 | --- | --- |
-| Approved once | One message, reported and confirmed on both sides |
-| Approval expired, withdrawn, for another target, or another system's or a revoked credential | Refused, nothing sent |
-| The same operation twice at once | One message; the other attempt is refused |
-| A second execution of one approval | Refused by Control's ledger and by Grant (409) |
-| Withdrawn between Control's check and its claim | Refused by Grant, nothing sent |
-| Grant not reachable, or its answer to the claim lost | Nothing sent, and no automatic second attempt |
-| Crash after the attempt was noted, before sending | Nothing sent again; both sides keep "unknown" |
-| Receiver breaks off without an answer | One message; "unknown" on both sides, no second attempt |
-| "Unknown" settled by reading the receiver | Final on both sides; a contradicting report is refused |
-| Ordinary replay of a protected log | Refused |
+| Pending, held or denied | Refused, nothing sent |
+| Approved | One message, final on both sides; a second execution is refused |
+| The destination's address changed after the approval | Refused, nothing sent to the old or the new one; released; changing it back does not revive the approval |
+| Denied, released, asked again and approved | One message |
 
-This is **not** X-001 to X-005. Control's own replay endpoint is not guarded in that pull
-request, it conflicts with `main-v2`, and no installed Control took part. Needed from the
-Control team: move the guard to `main-v2`, enforce it at the endpoint operators use, and
-name an installed test target. Stellar Cyber (X-006 to X-009) needs a test tenant and an
-approved receiver; nothing was run.
+And once:
+
+| Case | Result |
+| --- | --- |
+| Approval expired; withdrawn between Control's check and its claim | Refused, nothing sent; can be released |
+| Releasing an approval that is still valid | Refused |
+| Four executions at the same moment | One message |
+| Answer to the claim lost, or released at that moment | Nothing sent; Grant is told so |
+| Crash after the attempt was noted; receiver hangs up | "Unknown" on both sides; not released, not sent again, not approved again |
+| "Unknown" settled by finding the events | Final on both sides |
+| Credential without the right, of another system, or revoked; Grant not reachable | Refused, nothing sent |
+| Eight ordinary endpoints that send stored events | Refused without an approval |
+
+This is **not** X-001 to X-005: no installed Control, no screen and no real destination took
+part. Stellar Cyber (X-006 to X-009) needs a test tenant and an approved receiver; nothing was
+run.
 
 ## 2026-10-10 typed Control replay source/readback evidence (Work Packet #98 rev3)
 

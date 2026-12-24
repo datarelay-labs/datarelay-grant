@@ -39,6 +39,8 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
  COLLABORATION_RESPONSE_REQUIRED: 'A question or a requested change is still open. The requester must answer it before anyone can decide.',
  CONNECTION_TEST_FAILED: 'The receiver did not accept the test message. Check its address, certificate and headers. No request was created.',
  APPROVER_CREDENTIAL_RESET: 'An administrator reset this account after the request was submitted, so it cannot decide this request. Ask an administrator to reassign it, or ask the requester to submit it again.',
+ CONFIGURATION_V2_SAME_NAME: 'Two policies, two template sets or two integrations have the same name, so they could not be told apart in another installation. Rename one of them and export again.',
+ CONFIGURATION_V2_TOO_LARGE: 'One file can hold up to 200 policies, 200 template sets and 200 integrations, and 400 KB. This is more than that.',
  DATABASE_BUSY: 'Grant is busy. Nothing was changed. Try again in a moment.',
  DECISION_ALREADY_RECORDED: 'This decision has already been recorded. Refresh to see it.',
  DELEGATE_UNAVAILABLE: 'The person you chose is disabled. Choose someone else.',

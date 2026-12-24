@@ -76,6 +76,11 @@ def test_grant_signed_webhook_to_persisted_stellar_simulator(env, tmp_path):
             assert Worker(env.db, settings).tick(limit=10) >= 1
             saved = webhook_row(env, pending['id'])
             assert saved is not None and saved['state'] == 'DELIVERED'
+            # The sample for mapping fields on the real platform has every field that is sent.
+            sample = json.loads((Path(__file__).parents[1] / 'examples/stellar-outcome.json').read_text())
+            sent = json.loads(saved['payload'])
+            assert {k: type(v) for k, v in sent.items()} == {k: type(v) for k, v in sample.items()}
+            assert set(sample['source']) <= set(sent['source'])
             observed = sink.readback(pending['id'])
             assert len(observed) == 1
             record = observed[0]

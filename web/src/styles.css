@@ -138,6 +138,9 @@ pre {
   border-radius: var(--dr-radius-control);
 }
 
+/* What is being approved is never cut off. */
+.grant-action-value { max-height: none; margin: 0; }
+
 .grant-delivery {
   display: flex;
   flex-wrap: wrap;

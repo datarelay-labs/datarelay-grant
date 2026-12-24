@@ -178,6 +178,10 @@ The consulted XDR Connect documentation describes limited-availability JSON inge
 with an installation-generated webhook URL and Authorization bearer token. Availability,
 permissions, normalization and exact URL must be checked on the deployed version.
 Ingestion does not prove an earlier automation will resume. Do not invent a receiver.
+The connector's form asks for a sample log to map its fields: use
+`examples/stellar-outcome.json`, which has every field that Grant sends. Map the tenant from
+`source.tenant_id` or select the one tenant, and keep `event_id`, `request_id`, `state`,
+`state_revision`, `source.case_id` and `source.alert_id` searchable. `occurred_at` is in seconds.
 
 Locate the returned event by Grant request/event ID and original case/tenant reference.
 Exclude Grant outcome and connection-test events from approval-request trigger rules.

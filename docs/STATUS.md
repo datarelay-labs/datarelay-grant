@@ -21,6 +21,13 @@ A fourth step on the same day: half the waiting time with many people at work an
 history (eight requests at a time, schema v17 with one more index), no claim lost on a
 connection the server is closing, and every new commit searched for private files.
 
+A fifth step on the same day: nobody who waits for the write lock, a mail server or a large
+audit export keeps others out any more, one address cannot stop everybody from signing
+in, an installation with more than 30 policies can be exported and imported again, and an
+approver reads each destination of an action on lines of its own. For Control, a private
+trial branch binds an approval to the exact events and destination settings
+([G11](G11_EXTERNAL_ACCEPTANCE.md)); its team has not taken it over.
+
 Not available in the console, and shown as such: audit retention, SMTP and HTTPS
 settings, database restore. Not accepted: real mail provider, installed DataRelay
 Control, Stellar Cyber, production use and release.

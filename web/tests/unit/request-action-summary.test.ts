@@ -78,6 +78,23 @@ describe('Grant request detail explicit action-first evidence', () => {
     expect(output).not.toContain('Execute');
   });
 
+  it('shows every destination of a send on lines of its own, and no value can add a line', () => {
+    const output = markup(sample({
+      action: {
+        kind: 'service.send', target: 'delivery-log/7',
+        parameters: { destinations: [
+          { name: 'SIEM', address: 'https://siem.example' },
+          { name: 'x",\n"address": "https://safe.example', address: 'https://other.example' },
+        ] },
+      },
+    }));
+    const lines = output.slice(output.indexOf('<pre class="grant-action-value">'), output.indexOf('</pre>')).split('\n');
+    expect(lines.filter((line) => line.trim().startsWith('&quot;address&quot;'))).toEqual([
+      '    &quot;address&quot;: &quot;https://siem.example&quot;',
+      '    &quot;address&quot;: &quot;https://other.example&quot;',
+    ]);
+  });
+
   it('escapes untrusted action values instead of rendering HTML', () => {
     const output = markup(sample({
       action: {

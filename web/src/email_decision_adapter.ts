@@ -144,8 +144,7 @@ function readPinVerification(
     ...(request.parameters === undefined ? {} : { details: {
       requestedBy: text(request.requested_by, 200),
       reason: typeof request.reason === 'string' ? request.reason : invalid(),
-      parameters: Object.entries(object(request.parameters)).map(([name, value]): [string, string] =>
-        [name, typeof value === 'string' ? value : JSON.stringify(value)]),
+      parameters: Object.entries(object(request.parameters)),
     } }),
     denialReasonRequired,
   };

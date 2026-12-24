@@ -546,6 +546,28 @@ Measured on 2026-12-24, 20,000 stored requests, 95 % of cases, no failed request
 | Opening the inbox / one's own requests | 0.6 / 0.6 seconds | 1.2 / 1.2 seconds |
 | Requests answered per second | 38 to 50 | 48 to 54 |
 
+### Does the limit on requests at work starve anybody?
+
+Eight requests are at work at a time; the others wait in order of arrival. The
+contention profile checks what that does when something is in the way
+(`tests/performance/contention_profile.py`, two cores shared with the profile, 20,000
+requests and 200,000 audit entries, 2026-12-24):
+
+| Situation | Answers per second | Submitting and deciding, 95 % | Lists, 95 % | Refused |
+| --- | --- | --- | --- | --- |
+| Nine and nine | 178 | 0.04 seconds | 0.03 seconds | None |
+| 25 and 25 | 215 | 0.3 seconds | 0.2 seconds | None |
+| 50 and 50 | 216 | 0.9 seconds | 0.3 seconds | None |
+| Nine and nine, four large audit exports at a time | 125 | 0.2 seconds | 0.06 seconds | None |
+| 25 and 25, another program holds the write lock for 6 seconds | 142 | Until it is released | 0.2 seconds | None |
+| The same for 25 seconds | 108 | Refused after 10 to 20 seconds, nothing changed | 0.2 seconds | 68 of 929 changes |
+| Nine and nine, eight people signing in without a pause | 62 | 0.5 seconds | 0.3 seconds | None |
+
+More people do not lower the number of answers, the people at work are served evenly (with 50 and
+50, every requester got 40 to 42 answers), and after the last request the queue is empty
+within a second. A burst of 200 lists is answered in 0.6 seconds, 200 submissions in 1.3
+and 50 sign-ins in 6 seconds.
+
 Signing in takes about one second when everyone does it at once. The two seconds for
 submitting and deciding are met in every one of these runs, also with 25 and 25; the owner
 has not accepted that number yet. Grant uses one core for its own code, so a faster core

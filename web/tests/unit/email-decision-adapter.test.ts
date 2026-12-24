@@ -158,7 +158,7 @@ describe('G10A-5 original backend API adapter (unmounted)', () => {
       denialReasonRequired: false,
       details: {
         requestedBy: 'requester', reason: 'Planned maintenance',
-        parameters: [['force', 'true'], ['mode', 'rolling']],
+        parameters: [['force', true], ['mode', 'rolling']],
       },
     });
     expect(stageForProof(proof, loaded.choice)).toBe('ready');

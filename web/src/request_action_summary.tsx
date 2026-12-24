@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { Button, Card } from '@datarelay-labs/foundation';
+import { ActionValue } from './action_value';
 import type { RequestRow } from './types';
 
 /** Present the immutable business action first and keep the full parameter
@@ -37,7 +38,7 @@ export function RequestActionSummary({
           parameters.map(([key, value]) => (
             <Fragment key={key}>
               <dt>{key}</dt>
-              <dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd>
+              <dd><ActionValue value={value} /></dd>
             </Fragment>
           ))
         ) : (
